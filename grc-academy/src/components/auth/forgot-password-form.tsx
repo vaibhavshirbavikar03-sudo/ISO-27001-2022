@@ -1,30 +1,22 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { Button, FormField, Input } from "@/components/ui";
-import { fieldErrors, forgotPasswordSchema } from "@/lib/validation/auth";
-import { PhaseNotice } from "./phase-notice";
+import { useActionState } from "react";
+import { requestPasswordReset } from "@/actions/auth";
+import { FormMessage } from "@/components/forms/form-message";
+import { TextField } from "@/components/forms/field";
+import { SubmitButton } from "@/components/forms/submit-button";
+import { initialActionState } from "@/lib/action-state";
 
 export function ForgotPasswordForm() {
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [validated, setValidated] = useState(false);
-
-  function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const parsed = forgotPasswordSchema.safeParse(Object.fromEntries(new FormData(e.currentTarget)));
-    setValidated(parsed.success);
-    setErrors(parsed.success ? {} : fieldErrors(parsed.error));
-  }
-
+  const [state, action] = useActionState(requestPasswordReset, initialActionState);
+  if (state.status === "success") return <FormMessage state={state} />;
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4">
-      {validated && <PhaseNotice action="Password reset" />}
-      <FormField id="email" label="Work email" error={errors.email} hint="If an account exists, we will email a reset link.">
-        <Input id="email" name="email" type="email" autoComplete="email" invalid={!!errors.email} />
-      </FormField>
-      <Button type="submit" className="w-full" size="lg">
+    <form action={action} noValidate className="space-y-4">
+      <FormMessage state={state} />
+      <TextField name="email" label="Work email" type="email" autoComplete="email" state={state} hint="If an account exists, we will email a reset link." />
+      <SubmitButton className="w-full" size="lg" pendingText="Sending…">
         Send reset link
-      </Button>
+      </SubmitButton>
     </form>
   );
 }

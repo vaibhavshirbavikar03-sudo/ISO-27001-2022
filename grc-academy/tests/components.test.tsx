@@ -45,25 +45,32 @@ describe("AppShell", () => {
 });
 
 describe("RegisterForm", () => {
-  it("shows field errors on empty submit and does not claim success", async () => {
+  it("shows field errors returned by the server action", async () => {
     const user = userEvent.setup();
     render(<RegisterForm />);
     await user.click(screen.getByRole("button", { name: /register organization/i }));
-    expect(screen.getByText("Organization name must be at least 2 characters.")).toBeInTheDocument();
-    expect(screen.getByText("Select an industry.")).toBeInTheDocument();
-    expect(screen.getByText("You must accept the terms to continue.")).toBeInTheDocument();
-    expect(screen.queryByText(/details validated/i)).not.toBeInTheDocument();
+    expect(await screen.findByText("Organization name must be at least 2 characters.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Organization name")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Organization name")).toHaveAttribute("aria-describedby", "organizationName-error");
   });
 });
 
 describe("LoginForm", () => {
-  it("validates and states that no data was sent", async () => {
+  it("shows the server's generic error and never echoes the password", async () => {
     const user = userEvent.setup();
     render(<LoginForm />);
     await user.type(screen.getByLabelText(/work email/i), "user@example.com");
     await user.type(screen.getByLabelText(/password/i), "anything");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
-    expect(screen.getByText(/no data has been sent or stored/i)).toBeInTheDocument();
+    expect(await screen.findByText("Invalid email or password.")).toBeInTheDocument();
+    expect(screen.getByLabelText(/password/i)).toHaveValue("");
+  });
+
+  it("explains an expired email link", () => {
+    navigationState.search = "message=link_invalid";
+    render(<LoginForm />);
+    expect(screen.getByText(/invalid or has expired/i)).toBeInTheDocument();
+    navigationState.search = "";
   });
 });
 
@@ -76,6 +83,10 @@ describe("PlannedSection", () => {
 
   it("returns not-found for sections outside the role", () => {
     expect(() => render(<PlannedSection role="employee" segment="organizations" />)).toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("returns not-found for sections that are already built", () => {
+    expect(() => render(<PlannedSection role="org_admin" segment="employees" />)).toThrow("NEXT_NOT_FOUND");
   });
 });
 

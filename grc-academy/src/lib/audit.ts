@@ -1,0 +1,58 @@
+import "server-only";
+import type { Json } from "@/types/database";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requestMeta } from "@/lib/request";
+
+/** Audit action catalogue — `entity.verb`, enforced by a DB check constraint. */
+export type AuditAction =
+  | "auth.login"
+  | "auth.logout"
+  | "auth.password_changed"
+  | "organization.registered"
+  | "organization.activated"
+  | "organization.suspended"
+  | "organization.updated"
+  | "department.created"
+  | "department.updated"
+  | "department.deleted"
+  | "member.invited"
+  | "member.added"
+  | "member.updated"
+  | "member.deactivated"
+  | "member.reactivated"
+  | "member.invite_resent"
+  | "member.imported";
+
+export interface AuditEvent {
+  action: AuditAction;
+  entityType: string;
+  entityId?: string | null;
+  organizationId?: string | null;
+  actorUserId?: string | null;
+  metadata?: Record<string, Json>;
+}
+
+/**
+ * Append an audit record. The actor is the user the server has authenticated
+ * — never a value from the request body. Failures are logged, not thrown, so
+ * that an audit outage cannot be used to block legitimate operations; they
+ * are surfaced in server logs for alerting.
+ */
+export async function recordAudit(event: AuditEvent): Promise<void> {
+  try {
+    const { ip, userAgent } = await requestMeta();
+    const { error } = await createAdminClient().rpc("record_audit", {
+      p_action: event.action,
+      p_entity_type: event.entityType,
+      p_entity_id: event.entityId ?? undefined,
+      p_organization_id: event.organizationId ?? undefined,
+      p_actor_user_id: event.actorUserId ?? undefined,
+      p_metadata: event.metadata ?? {},
+      p_ip: ip ?? undefined,
+      p_user_agent: userAgent ?? undefined,
+    });
+    if (error) console.error("[audit] failed to record", event.action, error.message);
+  } catch (err) {
+    console.error("[audit] failed to record", event.action, err);
+  }
+}

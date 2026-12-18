@@ -11,38 +11,74 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture, ER diagram, s
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Project setup, theme, navigation, auth screens, role dashboard layouts | Done |
-| 2–9 | Auth & orgs, framework library, content, assignments, learning portal, assessments, certificates & reports, hardening & deploy | Planned |
+| 2 | Authentication, organization registration & activation, departments, employees, RLS, audit log | Done |
+| 3–9 | Framework library, content, assignments, learning portal, assessments, certificates & reports, hardening & deploy | Planned |
 
-Phase 1 is a UI shell: sign-in/registration forms validate input but are **not yet connected** to an
-authentication service, and role areas are reachable without signing in (clearly marked "Preview mode").
+## Local development
 
-## Getting started
-
-Requires Node.js 20.9+.
+Requirements: Node.js 20.9+, Docker.
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
+npm run db:start      # local Supabase (Postgres, Auth, REST, Mailpit) in Docker
+npm run db:reset      # apply migrations + load sample data
+cp .env.example .env.local   # then paste the keys printed by: npx supabase status
+npm run dev           # http://localhost:3000
 ```
+
+> If image pulls from `public.ecr.aws` are blocked on your network, set
+> `SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io` before `npm run db:start`.
+
+Emails (confirmation, invitations, password reset) are captured by Mailpit at http://127.0.0.1:54324.
+
+### Sample accounts (local seed data only)
+
+All use the password `SamplePass123`. Organizations marked **(Sample)** are demo data and must never be loaded into production.
+
+| Email | Role | Organization |
+|---|---|---|
+| `superadmin@example.test` | Super Admin | — |
+| `admin@northwind.example.test` | Organization Admin | Northwind Health (Sample) — active |
+| `coordinator@northwind.example.test` | Department Coordinator (Clinical Operations) | Northwind Health (Sample) |
+| `employee@northwind.example.test` | Employee | Northwind Health (Sample) |
+| `admin@contoso.example.test` | Organization Admin | Contoso Finance (Sample) — active |
+| `admin@fabrikam.example.test` | Organization Admin | Fabrikam Retail (Sample) — **pending approval** |
+
+## Scripts
 
 | Command | Purpose |
 |---|---|
 | `npm run dev` | Development server |
 | `npm run build` / `npm start` | Production build / serve |
 | `npm test` | Unit and component tests (Vitest) |
-| `npm run lint` | ESLint |
-| `npm run typecheck` | Route type generation + TypeScript |
+| `npm run test:db` | pgTAP tests for RLS and tenant isolation (local DB) |
+| `npm run test:e2e` | Playwright end-to-end tests (needs local Supabase + `npm run build`) |
+| `npm run lint` / `npm run typecheck` | ESLint / TypeScript |
+| `npm run db:types` | Regenerate `src/types/database.ts` from the local schema |
 
 ## Routes
 
 | Path | Area |
 |---|---|
-| `/login`, `/register`, `/forgot-password` | Authentication |
+| `/login`, `/register`, `/forgot-password` | Authentication (public) |
+| `/auth/confirm` | Email link verification (confirmation, invitation, recovery) |
+| `/account/set-password`, `/account/status` | Password setup; pending/suspended organization notice |
 | `/admin/*` | Super Admin |
 | `/org/*` | Organization Admin |
 | `/coordinator/*` | Department Coordinator |
 | `/learn/*` | Employee learning portal |
-| `/verify` | Public certificate verification |
+| `/verify` | Public certificate verification (Phase 8) |
+
+## Production Supabase configuration
+
+The local settings live in `supabase/config.jsonc`. For a hosted project, mirror them in the dashboard:
+
+- **Auth → URL configuration:** Site URL = your app URL; add `https://<app>/**` to redirect URLs.
+- **Auth → Email:** enable *Confirm email*; minimum password length 12, require lower/upper/digits.
+- **Auth → Email templates:** use the templates in `supabase/templates/` (their links go to `/auth/confirm` with `token_hash`).
+- **Auth → SMTP:** configure a real email provider (the built-in sender is heavily rate-limited).
+- Apply migrations with `supabase db push`. **Do not run `seed.sql` in production.** Create the first Super Admin by
+  signing up normally and then running `update public.users set is_super_admin = true where email = '…';` in the SQL editor.
 
 ## Content notice
 

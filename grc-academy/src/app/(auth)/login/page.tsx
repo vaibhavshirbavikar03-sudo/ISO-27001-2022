@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import { AuthCard } from "@/components/auth/auth-card";
 import { LoginForm } from "@/components/auth/login-form";
@@ -16,7 +17,10 @@ export default function LoginPage() {
         </>
       }
     >
-      <LoginForm />
+      {/* Suspense: the form reads ?next= from the URL at request time. */}
+      <Suspense>
+        <LoginForm />
+      </Suspense>
     </AuthCard>
   );
 }

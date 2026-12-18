@@ -1,0 +1,80 @@
+-- =============================================================================
+-- LOCAL DEVELOPMENT SAMPLE DATA — never run against production.
+-- All organizations are suffixed "(Sample)" and all users use the reserved
+-- example.test domain. Password for every sample account: SamplePass123
+-- =============================================================================
+
+create or replace function pg_temp.sample_user(p_id uuid, p_email text, p_name text)
+returns void
+language plpgsql
+as $$
+begin
+  insert into auth.users (
+    instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+    confirmation_token, recovery_token, email_change_token_new, email_change,
+    email_change_token_current, phone_change, phone_change_token, reauthentication_token
+  ) values (
+    '00000000-0000-0000-0000-000000000000', p_id, 'authenticated', 'authenticated', p_email,
+    extensions.crypt('SamplePass123', extensions.gen_salt('bf')), now(),
+    '{"provider":"email","providers":["email"]}', jsonb_build_object('full_name', p_name), now(), now(),
+    '', '', '', '', '', '', '', ''
+  );
+  insert into auth.identities (id, provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+  values (gen_random_uuid(), p_id::text, p_id,
+          jsonb_build_object('sub', p_id::text, 'email', p_email, 'email_verified', true),
+          'email', now(), now(), now());
+end;
+$$;
+
+-- Platform administrator
+select pg_temp.sample_user('00000000-0000-4000-a000-000000000001', 'superadmin@example.test', 'Sample Super Admin');
+update public.users set is_super_admin = true where id = '00000000-0000-4000-a000-000000000001';
+
+-- Organization A: Northwind Health (Sample) — active
+select pg_temp.sample_user('0000000a-0000-4000-a000-000000000001', 'admin@northwind.example.test', 'Asha Rao');
+select pg_temp.sample_user('0000000a-0000-4000-a000-000000000002', 'coordinator@northwind.example.test', 'Daniel Mehta');
+select pg_temp.sample_user('0000000a-0000-4000-a000-000000000003', 'employee@northwind.example.test', 'Priya Nair');
+select pg_temp.sample_user('0000000a-0000-4000-a000-000000000004', 'employee2@northwind.example.test', 'Rahul Iyer');
+
+insert into public.organizations (id, name, slug, industry, size_band, status, activated_at, activated_by)
+values ('a0000000-0000-4000-a000-000000000000', 'Northwind Health (Sample)', 'northwind-health-sample',
+        'Healthcare', '201-1000', 'active', now(), '00000000-0000-4000-a000-000000000001');
+
+insert into public.departments (id, organization_id, name, description) values
+  ('a0000000-0000-4000-a000-0000000000d1', 'a0000000-0000-4000-a000-000000000000', 'Clinical Operations', 'Hospital and clinic staff'),
+  ('a0000000-0000-4000-a000-0000000000d2', 'a0000000-0000-4000-a000-000000000000', 'Information Technology', 'IT and security team');
+
+insert into public.organization_members (id, organization_id, user_id, department_id, role, status, employee_code, job_title, joined_at) values
+  ('a0000000-0000-4000-a000-0000000000a1', 'a0000000-0000-4000-a000-000000000000', '0000000a-0000-4000-a000-000000000001', null, 'org_admin', 'active', 'NW-001', 'Compliance Manager', now()),
+  ('a0000000-0000-4000-a000-0000000000a2', 'a0000000-0000-4000-a000-000000000000', '0000000a-0000-4000-a000-000000000002', 'a0000000-0000-4000-a000-0000000000d1', 'coordinator', 'active', 'NW-002', 'Operations Lead', now()),
+  ('a0000000-0000-4000-a000-0000000000a3', 'a0000000-0000-4000-a000-000000000000', '0000000a-0000-4000-a000-000000000003', 'a0000000-0000-4000-a000-0000000000d1', 'employee', 'active', 'NW-003', 'Nurse', now()),
+  ('a0000000-0000-4000-a000-0000000000a4', 'a0000000-0000-4000-a000-000000000000', '0000000a-0000-4000-a000-000000000004', 'a0000000-0000-4000-a000-0000000000d2', 'employee', 'active', 'NW-004', 'Systems Engineer', now());
+
+update public.departments set coordinator_member_id = 'a0000000-0000-4000-a000-0000000000a2'
+where id = 'a0000000-0000-4000-a000-0000000000d1';
+
+-- Organization B: Contoso Finance (Sample) — active (used for isolation testing)
+select pg_temp.sample_user('0000000b-0000-4000-a000-000000000001', 'admin@contoso.example.test', 'Meera Kapoor');
+select pg_temp.sample_user('0000000b-0000-4000-a000-000000000003', 'employee@contoso.example.test', 'Vikram Shah');
+
+insert into public.organizations (id, name, slug, industry, size_band, status, activated_at, activated_by)
+values ('b0000000-0000-4000-a000-000000000000', 'Contoso Finance (Sample)', 'contoso-finance-sample',
+        'Banking & Financial Services', '51-200', 'active', now(), '00000000-0000-4000-a000-000000000001');
+
+insert into public.departments (id, organization_id, name) values
+  ('b0000000-0000-4000-a000-0000000000d1', 'b0000000-0000-4000-a000-000000000000', 'Retail Banking');
+
+insert into public.organization_members (id, organization_id, user_id, department_id, role, status, employee_code, joined_at) values
+  ('b0000000-0000-4000-a000-0000000000a1', 'b0000000-0000-4000-a000-000000000000', '0000000b-0000-4000-a000-000000000001', null, 'org_admin', 'active', 'CF-001', now()),
+  ('b0000000-0000-4000-a000-0000000000a3', 'b0000000-0000-4000-a000-000000000000', '0000000b-0000-4000-a000-000000000003', 'b0000000-0000-4000-a000-0000000000d1', 'employee', 'active', 'CF-002', now());
+
+-- Organization C: Fabrikam Retail (Sample) — pending approval
+select pg_temp.sample_user('0000000c-0000-4000-a000-000000000001', 'admin@fabrikam.example.test', 'Karan Singh');
+
+insert into public.organizations (id, name, slug, industry, size_band, status)
+values ('c0000000-0000-4000-a000-000000000000', 'Fabrikam Retail (Sample)', 'fabrikam-retail-sample',
+        'Retail & E-commerce', '1-50', 'pending');
+
+insert into public.organization_members (organization_id, user_id, role, status, joined_at) values
+  ('c0000000-0000-4000-a000-000000000000', '0000000c-0000-4000-a000-000000000001', 'org_admin', 'active', now());

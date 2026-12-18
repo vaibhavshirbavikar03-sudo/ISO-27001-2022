@@ -1,32 +1,54 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
-import type { ShellUser } from "@/components/layout/topbar";
+import { homePathFor, roleOf } from "@/lib/auth/access";
+import { requireSession } from "@/lib/auth/guards";
 import type { Role } from "@/lib/roles";
 
 /**
- * PHASE 1 ONLY: a clearly-labelled placeholder identity so the shell can be
- * reviewed. Phase 2 replaces this with the authenticated user resolved on the
- * server, and access to each role area is enforced by proxy + server guards.
+ * Authenticated frame for a role area. The role check runs on the server for
+ * every request; a user holding a different role is sent to their own area.
+ * Pages and server actions repeat the check (and RLS enforces it in the DB).
  */
-const PREVIEW_USER: Record<Role, ShellUser> = {
-  super_admin: { name: "Preview User", email: "preview@example.invalid", organizationName: null },
-  org_admin: { name: "Preview User", email: "preview@example.invalid", organizationName: "Sample Organization (preview)" },
-  coordinator: { name: "Preview User", email: "preview@example.invalid", organizationName: "Sample Organization (preview)" },
-  employee: { name: "Preview User", email: "preview@example.invalid", organizationName: "Sample Organization (preview)" },
-};
+async function GuardedShell({ role, children }: { role: Role; children: ReactNode }) {
+  const { access, profile } = await requireSession();
+  if (roleOf(access) !== role) redirect(homePathFor(access));
 
-function PreviewBanner() {
   return (
-    <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-xs font-medium text-amber-900 sm:px-6">
-      Preview mode — sign-in, organization data and access control are connected in Phase 2.
+    <AppShell
+      role={role}
+      user={{
+        name: profile.fullName || profile.email,
+        email: profile.email,
+        organizationName: access.kind === "member" ? access.membership.organization.name : null,
+      }}
+    >
+      {children}
+    </AppShell>
+  );
+}
+
+function ShellFallback() {
+  return (
+    <div className="min-h-dvh lg:pl-64" aria-busy="true" aria-label="Loading">
+      <div className="fixed inset-y-0 left-0 hidden w-64 bg-navy-950 lg:block" />
+      <div className="h-16 border-b border-border bg-white" />
+      <div className="mx-auto max-w-7xl space-y-4 px-4 py-8 sm:px-6 lg:px-8">
+        <div className="h-7 w-56 animate-pulse rounded bg-slate-200" />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-28 animate-pulse rounded-lg bg-slate-100" />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
 
 export function RoleLayout({ role, children }: { role: Role; children: ReactNode }) {
   return (
-    <AppShell role={role} user={PREVIEW_USER[role]} banner={<PreviewBanner />}>
-      {children}
-    </AppShell>
+    <Suspense fallback={<ShellFallback />}>
+      <GuardedShell role={role}>{children}</GuardedShell>
+    </Suspense>
   );
 }

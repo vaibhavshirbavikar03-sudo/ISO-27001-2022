@@ -22,6 +22,9 @@ export type NavIcon =
   | "upload"
   | "bell";
 
+/** Highest completed development phase. Sections of later phases render a placeholder. */
+export const CURRENT_PHASE = 2;
+
 export interface NavItem {
   label: string;
   /** Path segment below the role's base path; "" is the role dashboard. */

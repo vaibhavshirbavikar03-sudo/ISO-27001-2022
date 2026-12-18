@@ -1,40 +1,40 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useActionState } from "react";
 import Link from "next/link";
-import { Button, FormField, Input } from "@/components/ui";
-import { fieldErrors, loginSchema } from "@/lib/validation/auth";
-import { PhaseNotice } from "./phase-notice";
+import { useSearchParams } from "next/navigation";
+import { login } from "@/actions/auth";
+import { FormMessage } from "@/components/forms/form-message";
+import { TextField } from "@/components/forms/field";
+import { SubmitButton } from "@/components/forms/submit-button";
+import { Alert } from "@/components/ui";
+import { initialActionState } from "@/lib/action-state";
+
+const LINK_MESSAGES: Record<string, string> = {
+  link_invalid: "That link is invalid or has expired. Request a new one.",
+  signed_out: "You have been signed out.",
+};
 
 export function LoginForm() {
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [validated, setValidated] = useState(false);
-
-  function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.currentTarget));
-    const parsed = loginSchema.safeParse(data);
-    setValidated(parsed.success);
-    setErrors(parsed.success ? {} : fieldErrors(parsed.error));
-  }
+  const params = useSearchParams();
+  const [state, action] = useActionState(login, initialActionState);
+  const notice = LINK_MESSAGES[params.get("message") ?? ""];
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4">
-      {validated && <PhaseNotice action="Sign-in" />}
-      <FormField id="email" label="Work email" error={errors.email}>
-        <Input id="email" name="email" type="email" autoComplete="email" invalid={!!errors.email} aria-describedby={errors.email ? "email-error" : undefined} />
-      </FormField>
-      <FormField id="password" label="Password" error={errors.password}>
-        <Input id="password" name="password" type="password" autoComplete="current-password" invalid={!!errors.password} aria-describedby={errors.password ? "password-error" : undefined} />
-      </FormField>
+    <form action={action} noValidate className="space-y-4">
+      {notice && state.status === "idle" && <Alert tone="warning">{notice}</Alert>}
+      <FormMessage state={state} />
+      <input type="hidden" name="next" value={params.get("next") ?? ""} />
+      <TextField name="email" label="Work email" type="email" autoComplete="email" state={state} />
+      <TextField name="password" label="Password" type="password" autoComplete="current-password" state={state} echo={false} />
       <div className="flex justify-end">
         <Link href="/forgot-password" className="text-sm font-medium text-brand hover:underline">
           Forgot password?
         </Link>
       </div>
-      <Button type="submit" className="w-full" size="lg">
+      <SubmitButton className="w-full" size="lg" pendingText="Signing in…">
         Sign in
-      </Button>
+      </SubmitButton>
     </form>
   );
 }

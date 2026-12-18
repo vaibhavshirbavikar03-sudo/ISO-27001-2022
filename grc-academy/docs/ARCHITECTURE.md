@@ -1,6 +1,6 @@
 # GRC Academy — Architecture & Development Plan
 
-Status: **Phase 1 complete (application shell)**. Phases 2–9 pending approval.
+Status: **Phase 2 complete (authentication, organizations, departments, employees)**. Phases 3–9 pending approval.
 
 ---
 
@@ -326,7 +326,7 @@ grc-academy/
 | Input validation | zod schemas on every server action/route; parameterised queries only (Supabase client / SQL functions). |
 | XSS | React escaping; rich-text lesson bodies stored as structured JSON and rendered via an allow-list renderer; no `dangerouslySetInnerHTML` on user content; strict CSP header. |
 | CSRF | Server Actions (Origin check built in) + SameSite=Lax cookies; route handlers that mutate verify `Origin`. |
-| Rate limiting | Login/reset/verify/upload endpoints limited (Upstash Redis or Postgres token bucket). |
+| Rate limiting | Postgres fixed-window limiter (`rate_limit_hit`, service-role only) on login, registration, password reset and invitations; keys are SHA-256 of IP + discriminator. Supabase Auth limits apply as a second layer. |
 | File uploads | Allow-list MIME + magic-byte sniffing, size caps, random object names under `{org_id}/`, private buckets, short-lived signed URLs, storage RLS by path prefix. |
 | Secrets | `.env.local` only; service-role key server-only (`server-only` import); no `NEXT_PUBLIC_` secrets. |
 | Audit | `audit_logs` written for org activation, member/role changes, assignment changes, content publish, certificate issue/revoke, report export. Append-only (no update/delete policy). |
@@ -346,7 +346,7 @@ grc-academy/
 | Charts | recharts | 6/8 |
 | PDF | @react-pdf/renderer | 8 |
 | Excel | exceljs | 8 |
-| Rate limiting | @upstash/ratelimit (or Postgres-based) | 2 |
+| Rate limiting | Postgres function (no extra service) | 2 |
 | File-type sniffing | file-type | 4 |
 
 External accounts needed: **Supabase project** (URL, anon key, service-role key), **Vercel project**, optionally **Upstash Redis** and an **email provider (SMTP/Resend)** for invites/reminders.
@@ -356,7 +356,7 @@ External accounts needed: **Supabase project** (URL, anon key, service-role key)
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Project setup, theme, sidebar, auth screens, role dashboard layouts, responsive shell | **Done** |
-| 2 | Supabase schema (orgs, users, members, departments, audit), RLS, auth flows, org registration/activation, department & employee management, `proxy.ts` gating | Pending |
+| 2 | Supabase schema (orgs, users, members, departments, audit), RLS, auth flows, org registration/activation, department & employee management, `proxy.ts` gating | **Done** |
 | 3 | Framework library: frameworks, versions, categories, modules, publish/archive, seed for 10 frameworks (metadata) | Pending |
 | 4 | Training content: lessons, objectives, uploads (private storage), custom org content, review workflow | Pending |
 | 5 | Assignments: targets, deadlines, pass %, retakes, cert toggle, status engine, reminders | Pending |
@@ -364,3 +364,31 @@ External accounts needed: **Supabase project** (URL, anon key, service-role key)
 | 7 | Assessment engine: question bank, types, randomisation, timed attempts, scoring, retakes | Pending |
 | 8 | Certificates (PDF, verification), reports (Excel/PDF), management dashboards with charts | Pending |
 | 9 | Security testing (RLS, roles, uploads), performance, backups, production deploy | Pending |
+
+## 8. Phase 2 implementation notes
+
+### Authentication flows
+| Flow | Path |
+|---|---|
+| Register organization | `/register` → `auth.signUp` → `register_organization()` (service role) creates a **pending** org + first `org_admin` → confirmation email → `/auth/confirm` → `/account/status` ("awaiting approval") |
+| Approve | Super Admin → `/admin/organizations` → `set_organization_status()` (re-checks `is_super_admin` in the DB) |
+| Sign in | `/login` server action → `signInWithPassword` → role home (`/admin`, `/org`, `/coordinator`, `/learn`) or `/account/status` |
+| Invite employee | Org Admin → `auth.admin.inviteUserByEmail` → membership `invited` → email → `/auth/confirm` → `/account/set-password` → `accept_my_invitations()` → `active` |
+| Password reset | `/forgot-password` → recovery email → `/auth/confirm` → `/account/set-password` |
+| Deactivate | membership `inactive` → RLS drops all org data access **and** the Auth user is banned (unless still active elsewhere or a Super Admin) |
+
+### Defence in depth (each layer enforces independently)
+1. **Proxy** (`src/proxy.ts`): refreshes the session; unauthenticated requests to protected paths → `/login?next=…`.
+2. **Layouts/pages**: `requireSuperAdmin()` / `requireOrgRole([...])` resolve access server-side; wrong role → own home.
+3. **Server actions**: re-run the guard, validate with zod, take `organization_id` from the session (never from the form).
+4. **Database**: RLS on every table; column-level grants (e.g. users can only update `full_name`; status changes only via RPC); integrity triggers (last org admin, coordinator role, immutable membership keys); append-only audit log.
+
+### Database objects added
+`organizations`, `users`, `departments`, `organization_members`, `audit_logs`, `private.rate_limits`;
+helpers `private.is_super_admin / active_org_ids / member_org_ids / has_org_role / coordinated_department_ids / can_view_user`;
+RPCs `register_organization`, `set_organization_status`, `accept_my_invitations`, `record_audit`, `rate_limit_hit`.
+
+### Tests
+- `supabase/tests/01_tenant_isolation.test.sql` — 55 pgTAP assertions across anon, employee, coordinator, org admin, pending org, deactivated member and super admin.
+- `e2e/*.spec.ts` — Playwright: role routing, open-redirect, cross-tenant URL tampering, direct REST API attacks with real user tokens, full registration → approval → invitation → deactivation → reset → CSV import → audit lifecycle.
+- `tests/*.test.ts(x)` — Vitest unit/component tests.

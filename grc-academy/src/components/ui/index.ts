@@ -8,3 +8,7 @@ export * from "./input";
 export * from "./page-header";
 export * from "./progress";
 export * from "./stat-card";
+export * from "./table";
+export * from "./pagination";
+export * from "./status-badges";
+export * from "./textarea";

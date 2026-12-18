@@ -45,7 +45,7 @@ export const INDUSTRIES = [
 
 export const ORGANIZATION_SIZES = ["1-50", "51-200", "201-1000", "1001-5000", "5000+"] as const;
 
-const nameSchema = (label: string, max: number) =>
+export const nameSchema = (label: string, max: number) =>
   z
     .string()
     .trim()

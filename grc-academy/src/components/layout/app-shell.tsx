@@ -15,12 +15,10 @@ import { Topbar, type ShellUser } from "./topbar";
 export function AppShell({
   role,
   user,
-  banner,
   children,
 }: {
   role: Role;
   user: ShellUser;
-  banner?: ReactNode;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -51,10 +49,9 @@ export function AppShell({
         </div>
       )}
 
-      <div className="flex min-h-dvh flex-col lg:pl-64">
+      <div className="flex min-h-dvh min-w-0 flex-col lg:pl-64">
         <Topbar role={role} user={user} onOpenMenu={() => setOpenedAt(pathname)} />
-        {banner}
-        <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main id="main" className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </main>
       </div>

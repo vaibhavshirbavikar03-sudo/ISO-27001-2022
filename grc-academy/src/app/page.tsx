@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Award, BookOpen, ChartColumn, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { buttonClasses } from "@/components/ui";
-import { ROLES, ROLE_DEFINITIONS } from "@/lib/roles";
 
 const FEATURES = [
   { icon: BookOpen, title: "Framework-based training", text: "Awareness programmes for ISO/IEC 27001, DPDP Act, GDPR, HIPAA, NIST CSF, PCI DSS and more." },
@@ -50,20 +49,6 @@ export default function HomePage() {
           ))}
         </section>
 
-        {/* Development aid: removed once role-based sign-in is enforced in Phase 2. */}
-        <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
-          <div className="rounded-lg border border-dashed border-slate-300 p-5">
-            <p className="text-sm font-semibold text-ink">Phase 1 preview — role layouts</p>
-            <p className="mt-1 text-sm text-muted">Authentication is not yet enforced. These links open each role&apos;s application shell.</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {ROLES.map((r) => (
-                <Link key={r} href={ROLE_DEFINITIONS[r].basePath} className={buttonClasses("secondary", "sm")}>
-                  {ROLE_DEFINITIONS[r].label}
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
       </main>
 
       <footer className="border-t border-border">

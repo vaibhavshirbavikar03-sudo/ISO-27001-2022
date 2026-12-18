@@ -1,4 +1,5 @@
-import { Bell, Menu } from "lucide-react";
+import { Bell, LogOut, Menu } from "lucide-react";
+import { signOut } from "@/actions/auth";
 import { ROLE_DEFINITIONS, type Role } from "@/lib/roles";
 import { initials } from "@/lib/utils";
 
@@ -48,6 +49,16 @@ export function Topbar({ role, user, onOpenMenu }: { role: Role; user: ShellUser
           <p className="truncate text-sm font-medium text-ink">{user.name}</p>
           <p className="truncate text-xs text-muted">{user.email}</p>
         </div>
+        <form action={signOut}>
+          <button
+            type="submit"
+            className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+            aria-label="Sign out"
+            title="Sign out"
+          >
+            <LogOut aria-hidden className="size-5" />
+          </button>
+        </form>
       </div>
     </header>
   );

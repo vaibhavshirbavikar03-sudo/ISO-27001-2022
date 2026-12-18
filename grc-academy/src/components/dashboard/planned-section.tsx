@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { CalendarClock } from "lucide-react";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui";
-import { allNavItems, findNavItem } from "@/lib/navigation";
+import { CURRENT_PHASE, allNavItems, findNavItem } from "@/lib/navigation";
 import type { Role } from "@/lib/roles";
 
 /**
@@ -11,7 +11,7 @@ import type { Role } from "@/lib/roles";
  */
 export function PlannedSection({ role, segment }: { role: Role; segment: string }) {
   const item = findNavItem(role, segment);
-  if (!item || item.segment === "") notFound();
+  if (!item || item.phase <= CURRENT_PHASE) notFound();
 
   return (
     <>
@@ -27,9 +27,9 @@ export function PlannedSection({ role, segment }: { role: Role; segment: string 
   );
 }
 
-/** Params for every non-dashboard section of a role, for generateStaticParams. */
+/** Params for every not-yet-built section of a role, for generateStaticParams. */
 export function sectionParams(role: Role): { section: string }[] {
   return allNavItems(role)
-    .filter((i) => i.segment !== "")
+    .filter((i) => i.phase > CURRENT_PHASE)
     .map((i) => ({ section: i.segment }));
 }

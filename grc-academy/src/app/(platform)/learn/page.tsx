@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import { Award, BookOpen, CircleCheck } from "lucide-react";
 import { Card, CardBody, CardHeader, EmptyState, PageHeader, ProgressBar } from "@/components/ui";
+import { requireOrgRole } from "@/lib/auth/guards";
 
 export const metadata: Metadata = { title: "My dashboard" };
 
-export default function EmployeeDashboard() {
+export default async function EmployeeDashboard() {
+  const { profile, membership } = await requireOrgRole(["employee"]);
+  const firstName = profile.fullName.split(/\s+/)[0] || "there";
   return (
     <>
-      <PageHeader title="Welcome" description="Your assigned awareness training, results and certificates." />
+      <PageHeader title={`Welcome, ${firstName}`} description={`Your awareness training at ${membership.organization.name}.`} />
 
       <Card>
         <CardBody className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
