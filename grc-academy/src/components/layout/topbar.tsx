@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Bell, LogOut, Menu } from "lucide-react";
 import { signOut } from "@/actions/auth";
 import { ROLE_DEFINITIONS, type Role } from "@/lib/roles";
@@ -9,7 +10,8 @@ export interface ShellUser {
   organizationName: string | null;
 }
 
-export function Topbar({ role, user, onOpenMenu }: { role: Role; user: ShellUser; onOpenMenu: () => void }) {
+export function Topbar({ role, user, unread, onOpenMenu }: { role: Role; user: ShellUser; unread: number; onOpenMenu: () => void }) {
+  const label = unread ? `Notifications, ${unread} unread` : "Notifications";
   return (
     <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-white/95 px-4 backdrop-blur sm:px-6">
       <button
@@ -28,15 +30,22 @@ export function Topbar({ role, user, onOpenMenu }: { role: Role; user: ShellUser
         <p className="truncate text-xs text-muted">{ROLE_DEFINITIONS[role].label}</p>
       </div>
 
-      <button
-        type="button"
-        disabled
-        title="Notifications are delivered from Phase 5"
-        className="relative rounded-md p-2 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
-        aria-label="Notifications (available from Phase 5)"
+      <Link
+        href={`${ROLE_DEFINITIONS[role].basePath}/notifications`}
+        className="relative rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+        aria-label={label}
+        title={label}
       >
         <Bell aria-hidden className="size-5" />
-      </button>
+        {unread > 0 && (
+          <span
+            aria-hidden
+            className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-none text-white"
+          >
+            {unread > 99 ? "99+" : unread}
+          </span>
+        )}
+      </Link>
 
       <div className="flex items-center gap-3 border-l border-border pl-3">
         <span

@@ -120,3 +120,18 @@ insert into public.training_lessons (id, module_id, title, body, min_seconds, so
    '[{"type":"paragraph","text":"Sample draft lesson for development."}]', 30, 10),
   ('d3000000-0000-4000-a000-000000000004', 'd2000000-0000-4000-a000-000000000001', '(Sample) Contoso acceptable use',
    '[{"type":"paragraph","text":"Sample Contoso-only lesson. Only Contoso users can see this."}]', 30, 10);
+
+-- -----------------------------------------------------------------------------
+-- Phase 5 sample assignment (SAMPLE DATA — development only)
+-- Northwind: both published ISO/IEC 27001 sample modules, assigned to everyone.
+-- -----------------------------------------------------------------------------
+insert into public.training_assignments (id, organization_id, title, description, framework_id, target_type, assigned_on, due_on,
+                                         pass_percentage, max_attempts, certificate_enabled, created_by)
+values ('d5000000-0000-4000-a000-000000000001', 'a0000000-0000-4000-a000-000000000000', '(Sample) Information security awareness',
+        'Sample assignment for development and demonstrations.', 'f1000000-0000-4000-8000-000000000001', 'organization',
+        current_date, current_date + 30, 70, 3, true, '0000000a-0000-4000-a000-000000000001');
+insert into public.assignment_modules (assignment_id, organization_id, module_id, sort_order) values
+  ('d5000000-0000-4000-a000-000000000001', 'a0000000-0000-4000-a000-000000000000', 'd1000000-0000-4000-a000-000000000001', 10),
+  ('d5000000-0000-4000-a000-000000000001', 'a0000000-0000-4000-a000-000000000000', 'd1000000-0000-4000-a000-000000000002', 20);
+select private.sync_assignment_members('d5000000-0000-4000-a000-000000000001');
+select private.dispatch_assignment_notifications('d5000000-0000-4000-a000-000000000001');

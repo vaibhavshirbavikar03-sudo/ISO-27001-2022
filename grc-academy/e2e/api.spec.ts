@@ -148,3 +148,56 @@ test("training content: no direct storage access, no status changes without revi
   });
   expect(asset.ok).toBe(false);
 });
+
+test("training assignments: statuses and notifications cannot be forged, other tenants are invisible", async () => {
+  const SAMPLE = "d5000000-0000-4000-a000-000000000001";
+  const emp = await tokenFor(SEED.northwindEmployee);
+  // Employees read their own status rows only, and cannot change them.
+  const own = (await (await rest(emp, "user_assignments?select=user_id")).json()) as { user_id: string }[];
+  expect(own.length).toBeGreaterThan(0);
+  expect(new Set(own.map((r) => r.user_id))).toEqual(new Set(["0000000a-0000-4000-a000-000000000003"]));
+  const forge = await rest(emp, `user_assignments?assignment_id=eq.${SAMPLE}`, { method: "PATCH", body: JSON.stringify({ status: "completed" }) });
+  expect(forge.ok).toBe(false);
+  const notify = await rest(emp, "notifications", {
+    method: "POST",
+    body: JSON.stringify({ user_id: "0000000a-0000-4000-a000-000000000004", type: "assignment_reminder", title: "Phish", link: "/learn" }),
+  });
+  expect(notify.ok).toBe(false);
+  const remind = await rest(emp, "rpc/send_assignment_reminders", { method: "POST", body: JSON.stringify({ p_assignment: SAMPLE }) });
+  expect(remind.ok).toBe(false);
+  // Assignment targeting is admin-only.
+  expect(await (await rest(emp, "assignment_targets?select=id")).json()).toEqual([]);
+
+  // Another organization's admin sees nothing and cannot act.
+  const contoso = await tokenFor(SEED.contosoAdmin);
+  expect(await (await rest(contoso, `training_assignments?select=id&id=eq.${SAMPLE}`)).json()).toEqual([]);
+  expect(await (await rest(contoso, `assignment_progress?select=id&assignment_id=eq.${SAMPLE}`)).json()).toEqual([]);
+  expect(await (await rest(contoso, "notifications?select=id&user_id=eq.0000000a-0000-4000-a000-000000000003")).json()).toEqual([]);
+  for (const [fn, body] of [
+    ["cancel_training_assignment", { p_assignment: SAMPLE }],
+    ["send_assignment_reminders", { p_assignment: SAMPLE }],
+    ["add_assignment_targets", { p_assignment: SAMPLE, p_department_ids: [], p_member_ids: [SEED.contosoEmployeeMemberId] }],
+  ] as const) {
+    const res = await rest(contoso, `rpc/${fn}`, { method: "POST", body: JSON.stringify(body) });
+    expect(res.ok, fn).toBe(false);
+  }
+  const create = await rest(contoso, "rpc/create_training_assignment", {
+    method: "POST",
+    body: JSON.stringify({
+      p_org: "a0000000-0000-4000-a000-000000000000",
+      p_title: "Cross-tenant",
+      p_description: "",
+      p_framework: null,
+      p_module_ids: ["d1000000-0000-4000-a000-000000000001"],
+      p_target: "organization",
+      p_department_ids: [],
+      p_member_ids: [],
+      p_assigned_on: new Date().toISOString().slice(0, 10),
+      p_due_on: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10),
+      p_pass_percentage: 70,
+      p_max_attempts: 3,
+      p_certificate_enabled: true,
+    }),
+  });
+  expect(create.ok).toBe(false);
+});

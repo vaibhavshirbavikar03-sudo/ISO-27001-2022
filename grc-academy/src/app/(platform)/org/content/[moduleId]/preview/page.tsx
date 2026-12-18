@@ -8,12 +8,14 @@ export const metadata: Metadata = { title: "Preview" };
 export default async function Page({ params, searchParams }: PageProps<"/org/content/[moduleId]/preview">) {
   await requireOrgRole(["org_admin"]);
   const [{ moduleId }, sp] = await Promise.all([params, searchParams]);
-  const from = typeof sp.from === "string" && /^[0-9a-f-]{36}$/.test(sp.from) ? sp.from : null;
+  const id = (v: unknown) => (typeof v === "string" && /^[0-9a-f-]{36}$/.test(v) ? v : null);
+  const from = id(sp.from);
+  const assignment = id(sp.assignment);
   return (
     <ModulePreview
       moduleId={moduleId}
-      backHref={from ? `/org/frameworks/${from}` : `/org/content/${moduleId}`}
-      backLabel={from ? "Back to framework" : "Back to module"}
+      backHref={assignment ? `/org/assignments/${assignment}` : from ? `/org/frameworks/${from}` : `/org/content/${moduleId}`}
+      backLabel={assignment ? "Back to assignment" : from ? "Back to framework" : "Back to module"}
     />
   );
 }

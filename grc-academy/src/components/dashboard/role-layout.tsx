@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { homePathFor, roleOf } from "@/lib/auth/access";
 import { requireSession } from "@/lib/auth/guards";
+import { unreadNotificationCount } from "@/lib/queries/assignments";
 import type { Role } from "@/lib/roles";
 
 /**
@@ -13,10 +14,12 @@ import type { Role } from "@/lib/roles";
 async function GuardedShell({ role, children }: { role: Role; children: ReactNode }) {
   const { access, profile } = await requireSession();
   if (roleOf(access) !== role) redirect(homePathFor(access));
+  const unread = await unreadNotificationCount();
 
   return (
     <AppShell
       role={role}
+      unread={unread}
       user={{
         name: profile.fullName || profile.email,
         email: profile.email,

@@ -51,7 +51,13 @@ export type AuditAction =
   | "training_asset.deleted"
   | "organization_framework.selected"
   | "organization_framework.removed"
-  | "organization_framework.version_changed";
+  | "organization_framework.version_changed"
+  | "assignment.created"
+  | "assignment.updated"
+  | "assignment.assignees_added"
+  | "assignment.assignee_removed"
+  | "assignment.cancelled"
+  | "assignment.reminded";
 
 export interface AuditEvent {
   action: AuditAction;

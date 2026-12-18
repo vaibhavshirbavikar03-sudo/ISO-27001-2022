@@ -14,7 +14,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture, ER diagram, s
 | 2 | Authentication, organization registration & activation, departments, employees, RLS, audit log | Done |
 | 3 | Framework library: categories, frameworks, versions, module outlines with review gate, organization framework selection | Done |
 | 4 | Training content: lessons, document/video uploads to private storage, organization-specific modules and policies, review and publishing workflow | Done |
-| 5–9 | Assignments, learning portal, assessments, certificates & reports, hardening & deploy | Planned |
+| 5 | Training assignments: framework/module selection, all/department/individual targets, deadlines, pass % and attempts, certificate toggle, status tracking, reminders and in-app notifications | Done |
+| 6–9 | Learning portal, assessments, certificates & reports, hardening & deploy | Planned |
 
 ## Local development
 
@@ -46,6 +47,7 @@ All use the password `SamplePass123`. Organizations marked **(Sample)** are demo
 | `admin@contoso.example.test` | Organization Admin | Contoso Finance (Sample) — active |
 | `admin@fabrikam.example.test` | Organization Admin | Fabrikam Retail (Sample) — **pending approval** |
 
+Northwind has one sample assignment, **(Sample) Information security awareness**, assigned to all its employees.
 Sample framework content is titled **(Sample) …** (three ISO/IEC 27001 module outlines and one Contoso-only module);
 Northwind has ISO/IEC 27001 and the DPDP Act selected.
 

@@ -1,6 +1,6 @@
 # GRC Academy — Architecture & Development Plan
 
-Status: **Phase 4 complete (training content)**. Phases 5–9 pending approval.
+Status: **Phase 5 complete (training assignments)**. Phases 6–9 pending approval.
 
 ---
 
@@ -359,7 +359,7 @@ External accounts needed: **Supabase project** (URL, anon key, service-role key)
 | 2 | Supabase schema (orgs, users, members, departments, audit), RLS, auth flows, org registration/activation, department & employee management, `proxy.ts` gating | **Done** |
 | 3 | Framework library: frameworks, versions, categories, modules, publish/archive, seed for 10 frameworks (metadata) | **Done** |
 | 4 | Training content: lessons, objectives, uploads (private storage), custom org content, review workflow | **Done** |
-| 5 | Assignments: targets, deadlines, pass %, retakes, cert toggle, status engine, reminders | Pending |
+| 5 | Assignments: targets, deadlines, pass %, retakes, cert toggle, status engine, reminders | **Done** |
 | 6 | Employee portal: dashboard, lesson viewer, progress rules, history | Pending |
 | 7 | Assessment engine: question bank, types, randomisation, timed attempts, scoring, retakes | Pending |
 | 8 | Certificates (PDF, verification), reports (Excel/PDF), management dashboards with charts | Pending |
@@ -503,3 +503,76 @@ All library mutations are written to the audit log (`framework*.*`, `training_mo
 - `e2e/api.spec.ts` — direct storage upload/list with a user token, direct status change, cross-tenant review, forged history and
   cross-tenant asset paths all rejected.
 - `tests/content.test.ts` — file rules, signatures, name sanitising, block and review validation.
+
+## 11. Phase 5 implementation notes
+
+### Data model (migration `20261218000006_assignments.sql`)
+- `training_assignments`: organization, title, instructions, optional framework, target type (`organization` | `departments` |
+  `individuals`), `assigned_on`, `due_on`, `pass_percentage` (1–100), `max_attempts` (1–10), `certificate_enabled`, status
+  (`active` | `cancelled`).
+- `assignment_modules` (ordered), `assignment_targets` (departments or members; composite foreign keys keep them in the same
+  organization).
+- `user_assignments`: one row per assigned member with the stored status `not_started` | `in_progress` | `completed` | `failed`
+  (Phases 6–7 advance it), timestamps, and the notification/reminder markers used for de-duplication and throttling.
+- **Overdue is derived, not stored**: `public.effective_training_status()` returns `overdue` for pending training past
+  `due_on`, so it can never be stale. Dates are compared in UTC (`current_date` of the database); a per-organization time zone
+  is a possible later enhancement.
+- Views (all `security_invoker`, so RLS applies to the caller): `assignment_progress` (rows + effective status),
+  `training_status_rows`, `assignment_summary`, `department_training_summary`, `framework_training_summary` (status counts;
+  deactivated members and cancelled assignments are excluded).
+- `notifications`: per-user in-app messages (`assignment_new`, `assignment_due_soon`, `assignment_overdue`,
+  `assignment_reminder`, `assignment_cancelled`). Links are app-relative paths checked by the database. `emailed_at` is reserved
+  for an email channel: a later delivery worker can send rows where it is null without changing the producers.
+
+### Rules (enforced in the database)
+- All writes go through SECURITY DEFINER functions that re-check the caller's role: `create_training_assignment`,
+  `add_assignment_targets`, `remove_assignee`, `cancel_training_assignment`, `send_assignment_reminders`,
+  `mark_notifications_read`. Tables grant only `SELECT` (plus the editable settings columns to Org Admins under RLS), so
+  statuses, targets and notifications cannot be forged through the API.
+- Only **published** modules usable by the organization can be assigned: its own modules, or platform modules of a framework
+  version it has selected. Targets must belong to the same organization; deactivated members are never assigned.
+- Deadlines cannot be in the past or before the assignment date; moving a deadline later re-arms the due-soon/overdue notices.
+- Cancelled assignments are read-only; pending assignees are notified. Only people who have not started can be removed.
+- Reminders: Org Admins may remind anyone; coordinators only employees of departments they coordinate; at most one reminder per
+  person per assignment every 24 hours.
+
+### Scheduling
+- `private.dispatch_assignment_notifications()` creates *new* (on the assignment date), *due within 3 days* and *overdue*
+  notifications, each at most once per person. It runs right after an assignment is created and hourly via **pg_cron**
+  (`grc-assignment-notifications`, minute 7). On hosted Supabase, enable the pg_cron extension before applying the migration.
+
+### Visibility (RLS)
+| Who | Assignments | Status rows | Targets | Notifications |
+|---|---|---|---|---|
+| Org Admin | own organization | own organization | own organization | own |
+| Coordinator | those including their departments' employees | their departments' employees only | — | own |
+| Employee | own, once the assignment date is reached | own | — | own |
+| Other organizations / Super Admin | none | none | none | own |
+
+### Screens
+| Path | Role | Purpose |
+|---|---|---|
+| `/org/assignments` | Org Admin | Active (or all) assignments with assignee, pending, overdue and completion figures |
+| `/org/assignments/new` | Org Admin | Framework filter, module checklist, all/departments/individuals (searchable picker), dates, pass %, attempts, certificate |
+| `/org/assignments/[id]` | Org Admin | Statistics, assignee status table with filters, remind/remove, settings, add people, cancel, history from the audit log |
+| `/coordinator/training`, `/coordinator/training/[id]` | Coordinator | Department-scoped status and reminders |
+| `/{admin,org,coordinator,learn}/notifications` | all | Notification list; mark one or all read. The top-bar bell shows the unread count |
+| Dashboards | Org Admin, Coordinator, Employee | Real completion, pending and overdue figures; framework-wise and department-wise completion |
+
+### Deferred to later phases
+- Lesson viewer and status changes to in progress / completed → Phase 6; failed assessment, use of pass % and attempts → Phase 7;
+  certificates → Phase 8. Assessment-completion and certificate notifications are added with those phases.
+- Email delivery of notifications (needs an email provider) → Phase 9 or on request.
+- Members who join a targeted department after creation are added with "Add people" (not automatically), so that the
+  assignee list only changes through a recorded action.
+
+### Tests
+- `supabase/tests/04_assignments.test.sql` — 74 assertions: module eligibility (draft, other tenant, wrong framework), date
+  rules, target ownership, role checks, column-level edits, forged statuses/notifications, materialisation per target type,
+  notification de-duplication, due-soon/overdue derivation, summaries, coordinator scoping and throttling, tenant isolation,
+  cancellation.
+- `e2e/assignments.spec.ts` — create with validation errors → assign one employee → reminders (throttled) → settings and history →
+  employee notification and dashboard → coordinator department view → other tenant 404 → cancel and notify.
+- `e2e/api.spec.ts` — forged status updates, notifications and reminders by an employee; cross-tenant reads and RPC calls.
+- `tests/assignments.test.ts` — form validation, overdue derivation and completion rate.
+
