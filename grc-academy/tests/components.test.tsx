@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Sidebar } from "@/components/layout/sidebar";
+import { AppShell } from "@/components/layout/app-shell";
+import { RegisterForm } from "@/components/auth/register-form";
+import { LoginForm } from "@/components/auth/login-form";
+import { PlannedSection } from "@/components/dashboard/planned-section";
+import { StatCard } from "@/components/ui";
+import { navigationState } from "./setup";
+
+describe("Sidebar", () => {
+  it("marks only the current section as active", () => {
+    navigationState.pathname = "/org/employees";
+    render(<Sidebar role="org_admin" />);
+    const nav = screen.getByRole("navigation", { name: /organization admin navigation/i });
+    expect(within(nav).getByRole("link", { name: "Employees" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Dashboard" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("shows only the employee's own sections", () => {
+    navigationState.pathname = "/learn";
+    render(<Sidebar role="employee" />);
+    expect(screen.getByRole("link", { name: "My Training" })).toHaveAttribute("href", "/learn/training");
+    expect(screen.queryByRole("link", { name: "Employees" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Organizations" })).not.toBeInTheDocument();
+  });
+});
+
+describe("AppShell", () => {
+  it("opens and closes the mobile navigation drawer", async () => {
+    navigationState.pathname = "/coordinator";
+    const user = userEvent.setup();
+    render(
+      <AppShell role="coordinator" user={{ name: "Test User", email: "t@example.invalid", organizationName: "Org" }}>
+        <p>content</p>
+      </AppShell>,
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /open navigation menu/i }));
+    expect(screen.getByRole("dialog", { name: /navigation menu/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /close navigation menu/i }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("RegisterForm", () => {
+  it("shows field errors on empty submit and does not claim success", async () => {
+    const user = userEvent.setup();
+    render(<RegisterForm />);
+    await user.click(screen.getByRole("button", { name: /register organization/i }));
+    expect(screen.getByText("Organization name must be at least 2 characters.")).toBeInTheDocument();
+    expect(screen.getByText("Select an industry.")).toBeInTheDocument();
+    expect(screen.getByText("You must accept the terms to continue.")).toBeInTheDocument();
+    expect(screen.queryByText(/details validated/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("LoginForm", () => {
+  it("validates and states that no data was sent", async () => {
+    const user = userEvent.setup();
+    render(<LoginForm />);
+    await user.type(screen.getByLabelText(/work email/i), "user@example.com");
+    await user.type(screen.getByLabelText(/password/i), "anything");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+    expect(screen.getByText(/no data has been sent or stored/i)).toBeInTheDocument();
+  });
+});
+
+describe("PlannedSection", () => {
+  it("renders the planned phase for a known section", () => {
+    render(<PlannedSection role="org_admin" segment="reports" />);
+    expect(screen.getByRole("heading", { name: "Reports" })).toBeInTheDocument();
+    expect(screen.getByText("Reports is delivered in Phase 8")).toBeInTheDocument();
+  });
+
+  it("returns not-found for sections outside the role", () => {
+    expect(() => render(<PlannedSection role="employee" segment="organizations" />)).toThrow("NEXT_NOT_FOUND");
+  });
+});
+
+describe("StatCard", () => {
+  it("renders an em dash instead of an invented value", () => {
+    render(<StatCard label="Total employees" value={null} />);
+    expect(screen.getByText("—")).toBeInTheDocument();
+  });
+});

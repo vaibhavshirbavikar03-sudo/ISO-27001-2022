@@ -1,0 +1,366 @@
+# GRC Academy — Architecture & Development Plan
+
+Status: **Phase 1 complete (application shell)**. Phases 2–9 pending approval.
+
+---
+
+## 1. Requirements review — key decisions and assumptions
+
+| # | Topic | Decision / assumption | Needs confirmation? |
+|---|-------|----------------------|---------------------|
+| 1 | Tenancy model | Single database, shared schema, every tenant-owned row carries `organization_id`; isolation enforced by PostgreSQL RLS **and** server-side checks. | No |
+| 2 | Auth provider | Supabase Auth (email + password, password reset, email verification). SSO deferred (Phase 10+). | No |
+| 3 | Hosting | Vercel (Next.js) + Supabase (Postgres, Auth, Storage) in a single region. | **Yes – region (e.g. Mumbai `ap-south-1` for DPDP data residency)** |
+| 4 | Org onboarding | Self-service registration creates an organization in `pending` status and its first Org Admin; Super Admin activates it. Users of a pending org can sign in but see only an "awaiting approval" screen. | Yes |
+| 5 | One user, many orgs? | Data model supports it (`organization_members`), UI initially assumes one active organization per user (consultant/multi-org switching later). | Yes |
+| 6 | Employee accounts | Org Admin adds employees → invitation email (Supabase invite) → employee sets password. Bulk CSV import in Phase 2. | No |
+| 7 | Framework content | Original, paraphrased **awareness** content written for the platform. Standards text (e.g. the ISO/IEC 27001 PDF in this repository) is **not** copied into training content; content references clause/control identifiers only. | **Yes – who reviews/approves seed content** |
+| 8 | Video | Org video uploads stored in private storage, max size configurable (default 200 MB); no transcoding in v1. | Yes |
+| 9 | PPT/Word | Served as secure downloads (signed URLs, short TTL). In-browser rendering of PDF only in v1. | No |
+| 10 | Reports | Excel via `exceljs`, PDF via `@react-pdf/renderer`, generated server-side. | No |
+
+## 2. Application architecture
+
+```
+             ┌──────────────────────────── Browser ────────────────────────────┐
+             │ Next.js App Router (React Server Components + client islands)   │
+             └───────────────┬─────────────────────────────────────────────────┘
+                             │ HTTPS (cookies: Supabase session, HttpOnly, SameSite=Lax)
+┌────────────────────────────▼──────────────────────────────────────────────────┐
+│ Next.js server (Vercel)                                                       │
+│  proxy.ts ── session refresh, route-group gate (unauthenticated → /login)     │
+│  Server Components ── read via Supabase client bound to *user* JWT (RLS on)   │
+│  Server Actions / Route Handlers ── zod validation → authz guard → service    │
+│  lib/services/* ── domain logic (assignments, scoring, certificates, reports)│
+│  lib/auth/guards ── requireRole(), requireOrgMember(), audit()               │
+│  Service-role client ── server-only, used only for: invites, cert verify,    │
+│                          cron jobs (overdue/reminders), audit writes          │
+└───────────────┬──────────────────────────────┬───────────────────────────────┘
+                │                              │
+     ┌──────────▼──────────┐       ┌───────────▼───────────┐
+     │ Supabase Postgres   │       │ Supabase Storage       │
+     │  RLS on every table │       │  private buckets:      │
+     │  SQL migrations     │       │  org-content/{org_id}/ │
+     │  security-definer   │       │  platform-content/     │
+     │  helper functions   │       │  certificates/{org_id}/│
+     └─────────────────────┘       └────────────────────────┘
+                │
+     ┌──────────▼──────────┐
+     │ Scheduled jobs      │  Vercel Cron → /api/cron/* (secret header):
+     │                     │  mark overdue, deadline reminders, notification fan-out
+     └─────────────────────┘
+```
+
+**Layering rule:** UI → server action/route handler → guard → service → data access. Components never call the service-role client; the service-role key is imported only in `src/lib/supabase/admin.ts`, which carries `import "server-only"`.
+
+**Notifications:** `notifications` table + `NotificationChannel` interface (`InAppChannel` now, `EmailChannel` later) so email can be added without touching callers.
+
+**Extensibility hooks (future):** `content_source` column (`manual | upload | ai_draft | scorm`) on lessons/questions with mandatory review state; `locale` column on content tables; `organization_branding` table; `subscriptions` table; API keys table for integrations.
+
+## 3. Database ER diagram
+
+```mermaid
+erDiagram
+    organizations ||--o{ organization_members : has
+    users ||--o{ organization_members : "belongs via"
+    organizations ||--o{ departments : has
+    departments ||--o{ organization_members : groups
+    organizations ||--o{ organization_frameworks : selects
+    frameworks ||--o{ organization_frameworks : "selected by"
+    frameworks ||--o{ framework_versions : versions
+    framework_versions ||--o{ training_modules : contains
+    organizations |o--o{ training_modules : "owns (custom; null = platform)"
+    training_modules ||--o{ training_lessons : contains
+    training_lessons ||--o{ training_assets : attaches
+    training_modules ||--o{ assessments : "assessed by"
+    assessments ||--o{ assessment_questions : includes
+    questions ||--o{ assessment_questions : "used in"
+    questions ||--o{ question_options : has
+    organizations ||--o{ training_assignments : creates
+    training_assignments ||--o{ assignment_targets : "targets (org/dept/user)"
+    training_assignments ||--o{ assignment_modules : covers
+    training_modules ||--o{ assignment_modules : "assigned as"
+    training_assignments ||--o{ user_assignments : "materialises to"
+    users ||--o{ user_assignments : receives
+    user_assignments ||--o{ lesson_progress : tracks
+    training_lessons ||--o{ lesson_progress : "progress on"
+    user_assignments ||--o{ assessment_attempts : attempts
+    assessments ||--o{ assessment_attempts : "attempted as"
+    assessment_attempts ||--o{ assessment_answers : records
+    user_assignments ||--o| certificates : earns
+    users ||--o{ notifications : receives
+    organizations ||--o{ audit_logs : "logged for"
+
+    organizations {
+      uuid id PK
+      text name
+      text slug UK
+      text status "pending|active|suspended"
+      text industry
+      timestamptz created_at
+      timestamptz updated_at
+    }
+    users {
+      uuid id PK "= auth.users.id"
+      text email UK
+      text full_name
+      boolean is_super_admin
+      timestamptz created_at
+    }
+    organization_members {
+      uuid id PK
+      uuid organization_id FK
+      uuid user_id FK
+      uuid department_id FK "nullable"
+      text role "org_admin|coordinator|employee"
+      text employee_code
+      text status "invited|active|inactive"
+      UK "organization_id,user_id"
+    }
+    departments {
+      uuid id PK
+      uuid organization_id FK
+      text name
+      uuid coordinator_member_id FK "nullable"
+      UK "organization_id,name"
+    }
+    frameworks {
+      uuid id PK
+      text code UK "ISO27001"
+      text name
+      text category
+      text description
+      text status "draft|published|archived"
+    }
+    framework_versions {
+      uuid id PK
+      uuid framework_id FK
+      text version_label "2022"
+      date published_on
+      text status
+      UK "framework_id,version_label"
+    }
+    training_modules {
+      uuid id PK
+      uuid framework_version_id FK "nullable for custom"
+      uuid organization_id FK "null = platform content"
+      text title
+      text[] learning_objectives
+      int sort_order
+      text status "draft|in_review|published|archived"
+    }
+    training_lessons {
+      uuid id PK
+      uuid module_id FK
+      uuid organization_id FK "denormalised for RLS"
+      text title
+      jsonb body "sanitised rich text"
+      int min_seconds "completion rule"
+      boolean requires_knowledge_check
+      int sort_order
+    }
+    training_assets {
+      uuid id PK
+      uuid lesson_id FK
+      uuid organization_id FK
+      text kind "pdf|pptx|docx|video|image"
+      text storage_path
+      text mime_type
+      bigint size_bytes
+      text sha256
+    }
+    questions {
+      uuid id PK
+      uuid organization_id FK "null = platform"
+      uuid module_id FK
+      text type "mcq|true_false|scenario|multi_select"
+      text prompt
+      text explanation
+      text status
+    }
+    question_options {
+      uuid id PK
+      uuid question_id FK
+      text label
+      boolean is_correct "never exposed pre-submit"
+    }
+    assessments {
+      uuid id PK
+      uuid module_id FK
+      uuid organization_id FK
+      int question_count
+      int duration_minutes
+      boolean randomize_questions
+      boolean randomize_options
+    }
+    training_assignments {
+      uuid id PK
+      uuid organization_id FK
+      text title
+      date assigned_on
+      date due_on
+      int pass_percentage
+      int max_attempts
+      boolean certificate_enabled
+      uuid created_by FK
+    }
+    user_assignments {
+      uuid id PK
+      uuid organization_id FK
+      uuid assignment_id FK
+      uuid user_id FK
+      text status "not_started|in_progress|completed|overdue|failed"
+      timestamptz completed_at
+      UK "assignment_id,user_id"
+    }
+    lesson_progress {
+      uuid id PK
+      uuid organization_id FK
+      uuid user_assignment_id FK
+      uuid lesson_id FK
+      int seconds_spent
+      boolean knowledge_check_passed
+      timestamptz completed_at
+      UK "user_assignment_id,lesson_id"
+    }
+    assessment_attempts {
+      uuid id PK
+      uuid organization_id FK
+      uuid user_assignment_id FK
+      uuid assessment_id FK
+      int attempt_no
+      jsonb question_order "server-chosen"
+      timestamptz started_at
+      timestamptz submitted_at
+      int correct_count
+      numeric score_pct
+      boolean passed
+      UK "user_assignment_id,attempt_no"
+    }
+    assessment_answers {
+      uuid id PK
+      uuid organization_id FK
+      uuid attempt_id FK
+      uuid question_id FK
+      uuid[] selected_option_ids
+      boolean is_correct
+    }
+    certificates {
+      uuid id PK
+      uuid organization_id FK
+      uuid user_assignment_id FK UK
+      text certificate_no UK "GRC-2026-XXXXXX"
+      text verification_code UK "random, unguessable"
+      numeric score_pct
+      timestamptz issued_at
+      text storage_path
+      text status "valid|revoked"
+    }
+    notifications {
+      uuid id PK
+      uuid organization_id FK
+      uuid user_id FK
+      text type
+      text title
+      jsonb payload
+      timestamptz read_at
+    }
+    audit_logs {
+      bigint id PK
+      uuid organization_id FK "nullable for platform"
+      uuid actor_user_id FK
+      text action
+      text entity_type
+      uuid entity_id
+      jsonb metadata
+      inet ip
+      timestamptz created_at
+    }
+```
+
+Notes
+- `user_assignments` is the per-employee materialisation of an assignment (targets can be the whole org, departments or individuals). It gives one row per employee for status, reporting and certificates, avoiding recomputation.
+- `organization_id` is denormalised onto child tables (lessons, progress, answers) so RLS policies are a simple indexed equality check instead of multi-join subqueries.
+- Platform content = rows with `organization_id IS NULL`; readable by all authenticated users when `status = 'published'`; writable only by Super Admin.
+- Answer keys (`question_options.is_correct`) are **not** selectable by employees: RLS denies the table to the `employee` role, and questions are served through a security-definer function that strips correctness.
+
+## 4. Folder structure
+
+```
+grc-academy/
+├── docs/                         Architecture, security, runbooks
+├── supabase/                     (Phase 2) migrations/, seed.sql, tests/ (pgTAP RLS tests)
+├── src/
+│   ├── app/
+│   │   ├── (auth)/               login, register, forgot-password (public)
+│   │   ├── (platform)/           authenticated area, one sub-tree per role
+│   │   │   ├── admin/            Super Admin
+│   │   │   ├── org/              Organization Admin
+│   │   │   ├── coordinator/      Department Coordinator
+│   │   │   └── learn/            Employee portal
+│   │   ├── verify/               Public certificate verification
+│   │   └── api/                  Route handlers (cron, downloads, reports)
+│   ├── components/
+│   │   ├── ui/                   Design-system primitives (Button, Card, Input, Badge…)
+│   │   ├── layout/               AppShell, Sidebar, Topbar, MobileNav
+│   │   └── auth/                 Login/Register forms
+│   ├── lib/
+│   │   ├── navigation.ts         Role → sidebar configuration (single source of truth)
+│   │   ├── roles.ts              Role definitions and permissions map
+│   │   ├── validation/           zod schemas shared by client and server
+│   │   ├── supabase/             (Phase 2) server/browser/admin clients
+│   │   ├── auth/                 (Phase 2) session, guards
+│   │   └── services/             (Phase 3+) domain services
+│   ├── types/                    Shared TypeScript types (+ generated DB types)
+│   └── proxy.ts                  (Phase 2) session refresh + route gating
+└── tests/                        Vitest unit tests (+ Playwright e2e from Phase 2)
+```
+
+## 5. Security requirements (mapped)
+
+| Requirement | Implementation |
+|---|---|
+| Tenant isolation | RLS on every table: `organization_id = any(auth_user_org_ids())`; security-definer helpers with fixed `search_path`; pgTAP tests asserting cross-org reads return 0 rows. |
+| RBAC | Role on `organization_members`; `is_super_admin` on `users`; server guards `requireRole()` on every action/route; UI hides but never relies on hiding. |
+| AuthN / sessions | Supabase Auth, HttpOnly cookies via `@supabase/ssr`, session refreshed in `proxy.ts`; `getUser()` (server-verified) — never trust `getSession()` alone. |
+| Input validation | zod schemas on every server action/route; parameterised queries only (Supabase client / SQL functions). |
+| XSS | React escaping; rich-text lesson bodies stored as structured JSON and rendered via an allow-list renderer; no `dangerouslySetInnerHTML` on user content; strict CSP header. |
+| CSRF | Server Actions (Origin check built in) + SameSite=Lax cookies; route handlers that mutate verify `Origin`. |
+| Rate limiting | Login/reset/verify/upload endpoints limited (Upstash Redis or Postgres token bucket). |
+| File uploads | Allow-list MIME + magic-byte sniffing, size caps, random object names under `{org_id}/`, private buckets, short-lived signed URLs, storage RLS by path prefix. |
+| Secrets | `.env.local` only; service-role key server-only (`server-only` import); no `NEXT_PUBLIC_` secrets. |
+| Audit | `audit_logs` written for org activation, member/role changes, assignment changes, content publish, certificate issue/revoke, report export. Append-only (no update/delete policy). |
+| Error handling | Generic messages to clients, detailed logs server-side; `error.tsx` boundaries. |
+| Headers | CSP, HSTS, X-Frame-Options DENY, Referrer-Policy, Permissions-Policy (configured in `next.config.ts`). |
+
+## 6. Dependencies & integrations
+
+| Purpose | Package | Phase |
+|---|---|---|
+| Framework | next 16, react 19, typescript 5 | 1 |
+| Styling | tailwindcss 4, clsx, tailwind-merge | 1 |
+| Icons | lucide-react | 1 |
+| Validation | zod 4 | 1 |
+| Testing | vitest, @testing-library/react, jsdom; Playwright (e2e) | 1 / 2 |
+| Auth + DB + Storage | @supabase/supabase-js, @supabase/ssr, Supabase CLI | 2 |
+| Charts | recharts | 6/8 |
+| PDF | @react-pdf/renderer | 8 |
+| Excel | exceljs | 8 |
+| Rate limiting | @upstash/ratelimit (or Postgres-based) | 2 |
+| File-type sniffing | file-type | 4 |
+
+External accounts needed: **Supabase project** (URL, anon key, service-role key), **Vercel project**, optionally **Upstash Redis** and an **email provider (SMTP/Resend)** for invites/reminders.
+
+## 7. Development plan
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Project setup, theme, sidebar, auth screens, role dashboard layouts, responsive shell | **Done** |
+| 2 | Supabase schema (orgs, users, members, departments, audit), RLS, auth flows, org registration/activation, department & employee management, `proxy.ts` gating | Pending |
+| 3 | Framework library: frameworks, versions, categories, modules, publish/archive, seed for 10 frameworks (metadata) | Pending |
+| 4 | Training content: lessons, objectives, uploads (private storage), custom org content, review workflow | Pending |
+| 5 | Assignments: targets, deadlines, pass %, retakes, cert toggle, status engine, reminders | Pending |
+| 6 | Employee portal: dashboard, lesson viewer, progress rules, history | Pending |
+| 7 | Assessment engine: question bank, types, randomisation, timed attempts, scoring, retakes | Pending |
+| 8 | Certificates (PDF, verification), reports (Excel/PDF), management dashboards with charts | Pending |
+| 9 | Security testing (RLS, roles, uploads), performance, backups, production deploy | Pending |
