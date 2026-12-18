@@ -78,3 +78,29 @@ values ('c0000000-0000-4000-a000-000000000000', 'Fabrikam Retail (Sample)', 'fab
 
 insert into public.organization_members (organization_id, user_id, role, status, joined_at) values
   ('c0000000-0000-4000-a000-000000000000', '0000000c-0000-4000-a000-000000000001', 'org_admin', 'active', now());
+
+-- -----------------------------------------------------------------------------
+-- Framework library samples (Phase 3). Module outlines are SAMPLE content.
+-- -----------------------------------------------------------------------------
+insert into public.training_modules (id, framework_version_id, title, summary, learning_objectives, estimated_minutes, sort_order, status)
+select m.id, v.id, m.title, m.summary, m.objectives, m.minutes, m.sort_order, m.status::public.content_status
+from public.framework_versions v
+cross join (values
+  ('d1000000-0000-4000-a000-000000000001'::uuid, '(Sample) Why information security matters',
+   'Sample module outline for development.', array['Explain what information security protects', 'Describe your role in protecting information'], 15, 10, 'published'),
+  ('d1000000-0000-4000-a000-000000000002'::uuid, '(Sample) Handling information safely',
+   'Sample module outline for development.', array['Classify information correctly', 'Share information through approved channels'], 20, 20, 'published'),
+  ('d1000000-0000-4000-a000-000000000003'::uuid, '(Sample) Reporting security incidents',
+   'Sample draft module for development.', array['Recognise a security incident'], 10, 30, 'draft')
+) as m(id, title, summary, objectives, minutes, sort_order, status)
+where v.framework_id = 'f1000000-0000-4000-8000-000000000001' and v.is_current;
+
+-- Organization-specific sample module (Contoso, draft) for isolation tests.
+insert into public.training_modules (id, organization_id, title, summary, sort_order, status) values
+  ('d2000000-0000-4000-a000-000000000001', 'b0000000-0000-4000-a000-000000000000', '(Sample) Contoso acceptable use policy', 'Organization-specific sample.', 10, 'published');
+
+-- Northwind has selected ISO/IEC 27001 and the DPDP Act.
+insert into public.organization_frameworks (organization_id, framework_id, framework_version_id, selected_by)
+select 'a0000000-0000-4000-a000-000000000000', v.framework_id, v.id, '0000000a-0000-4000-a000-000000000001'
+from public.framework_versions v
+where v.is_current and v.framework_id in ('f1000000-0000-4000-8000-000000000001', 'f1000000-0000-4000-8000-000000000003');

@@ -12,7 +12,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture, ER diagram, s
 |---|---|---|
 | 1 | Project setup, theme, navigation, auth screens, role dashboard layouts | Done |
 | 2 | Authentication, organization registration & activation, departments, employees, RLS, audit log | Done |
-| 3–9 | Framework library, content, assignments, learning portal, assessments, certificates & reports, hardening & deploy | Planned |
+| 3 | Framework library: categories, frameworks, versions, module outlines with review gate, organization framework selection | Done |
+| 4–9 | Training content, assignments, learning portal, assessments, certificates & reports, hardening & deploy | Planned |
 
 ## Local development
 
@@ -44,6 +45,17 @@ All use the password `SamplePass123`. Organizations marked **(Sample)** are demo
 | `admin@contoso.example.test` | Organization Admin | Contoso Finance (Sample) — active |
 | `admin@fabrikam.example.test` | Organization Admin | Fabrikam Retail (Sample) — **pending approval** |
 
+Sample framework content is titled **(Sample) …** (three ISO/IEC 27001 module outlines and one Contoso-only module);
+Northwind has ISO/IEC 27001 and the DPDP Act selected.
+
+### Framework reference data
+
+Migration `20261218000003_framework_reference_data.sql` installs the 8 categories and 10 frameworks with their
+current versions (metadata and original overviews only — no standard text). This is platform reference data, not
+sample data, and is applied in production too. **Have a compliance reviewer check the version labels, dates and
+descriptions before go-live.** ISO/IEC 27701 also has a draft "2025" version to verify before publishing.
+Everything can be changed afterwards in **Super Admin → Framework Library** without code changes.
+
 ## Scripts
 
 | Command | Purpose |
@@ -51,7 +63,7 @@ All use the password `SamplePass123`. Organizations marked **(Sample)** are demo
 | `npm run dev` | Development server |
 | `npm run build` / `npm start` | Production build / serve |
 | `npm test` | Unit and component tests (Vitest) |
-| `npm run test:db` | pgTAP tests for RLS and tenant isolation (local DB) |
+| `npm run test:db` | pgTAP tests for RLS, tenant isolation and framework library rules (local DB) |
 | `npm run test:e2e` | Playwright end-to-end tests (needs local Supabase + `npm run build`) |
 | `npm run lint` / `npm run typecheck` | ESLint / TypeScript |
 | `npm run db:types` | Regenerate `src/types/database.ts` from the local schema |

@@ -1,6 +1,6 @@
 # GRC Academy — Architecture & Development Plan
 
-Status: **Phase 2 complete (authentication, organizations, departments, employees)**. Phases 3–9 pending approval.
+Status: **Phase 3 complete (framework library)**. Phases 4–9 pending approval.
 
 ---
 
@@ -357,7 +357,7 @@ External accounts needed: **Supabase project** (URL, anon key, service-role key)
 |---|---|---|
 | 1 | Project setup, theme, sidebar, auth screens, role dashboard layouts, responsive shell | **Done** |
 | 2 | Supabase schema (orgs, users, members, departments, audit), RLS, auth flows, org registration/activation, department & employee management, `proxy.ts` gating | **Done** |
-| 3 | Framework library: frameworks, versions, categories, modules, publish/archive, seed for 10 frameworks (metadata) | Pending |
+| 3 | Framework library: frameworks, versions, categories, modules, publish/archive, seed for 10 frameworks (metadata) | **Done** |
 | 4 | Training content: lessons, objectives, uploads (private storage), custom org content, review workflow | Pending |
 | 5 | Assignments: targets, deadlines, pass %, retakes, cert toggle, status engine, reminders | Pending |
 | 6 | Employee portal: dashboard, lesson viewer, progress rules, history | Pending |
@@ -392,3 +392,49 @@ RPCs `register_organization`, `set_organization_status`, `accept_my_invitations`
 - `supabase/tests/01_tenant_isolation.test.sql` — 55 pgTAP assertions across anon, employee, coordinator, org admin, pending org, deactivated member and super admin.
 - `e2e/*.spec.ts` — Playwright: role routing, open-redirect, cross-tenant URL tampering, direct REST API attacks with real user tokens, full registration → approval → invitation → deactivation → reset → CSV import → audit lifecycle.
 - `tests/*.test.ts(x)` — Vitest unit/component tests.
+
+## 9. Phase 3 implementation notes
+
+### Content model
+- `framework_categories` → `frameworks` (code is permanent) → `framework_versions` (exactly one **current**, published
+  version per framework) → `training_modules` (module outlines: title, summary, learning objectives, duration, order).
+- `training_modules.organization_id` is `NULL` for platform content; organization-specific modules (authoring UI in Phase 4)
+  are visible only inside their organization.
+- `organization_frameworks` records which frameworks an organization uses and **at which version** (composite FK guarantees
+  the version belongs to the framework). New selections use the current version; when the platform publishes a newer
+  version, Org Admins see "Newer version available" and choose when to move.
+
+### Lifecycle and review gate (enforced in the database)
+| Object | States | Rules |
+|---|---|---|
+| Framework | draft → published → archived | Publishing requires a current version. Archiving hides it from organizations. |
+| Version | draft → published → archived | Only a published version can be current; the current version of a published framework cannot be archived or unset (switch current first). |
+| Module | draft → in_review → published → archived → draft | A signed-in user can publish **only from in_review**; published/archived modules are read-only (restore to draft to revise); only drafts can be deleted; modules under an archived version cannot be published. Publisher and time are recorded. |
+
+AI-assisted or manually written content therefore cannot reach employees without an explicit approval step.
+Phase 4 extends the same gate to lessons and files and adds reviewer roles/comments.
+
+### Visibility (RLS)
+- Super Admin: full read/write on the library (column-level grants — e.g. a framework's `code` is immutable).
+- Users of an **active** organization: read **published** categories/frameworks/versions/platform modules only; drafts,
+  in-review and archived items are invisible (UI pages return 404).
+- Org Admin: select/remove frameworks for their own organization only; other members read their organization's selections.
+- Anonymous and pending/suspended organizations: nothing.
+
+### Screens
+| Path | Role | Purpose |
+|---|---|---|
+| `/admin/frameworks` | Super Admin | Library with status and category filters |
+| `/admin/frameworks/new`, `/admin/frameworks/categories` | Super Admin | Create frameworks; manage categories |
+| `/admin/frameworks/[id]` | Super Admin | Details, publish/archive, versions (publish, make current, archive), modules (add, reorder, review, publish, archive, delete draft) |
+| `/admin/frameworks/[id]/modules/[moduleId]` | Super Admin | Edit a draft/in-review module; read-only view when published/archived |
+| `/org/frameworks`, `/org/frameworks/[id]` | Org Admin | Catalog grouped by category; select, remove, update to current version; published module outlines |
+
+All library mutations are written to the audit log (`framework*.*`, `training_module.*`, `organization_framework.*`).
+
+### Tests
+- `supabase/tests/02_framework_library.test.sql` — 53 pgTAP assertions: visibility per role, publishing rules, current-version
+  switching, review gate, read-only published modules, reordering, draft-only deletion, selection integrity.
+- `e2e/frameworks.spec.ts` — create → version → review → publish → org selects → archive hides; role restrictions.
+- `e2e/api.spec.ts` — direct REST attempts by an org admin/employee to write the library, read drafts or another tenant's modules.
+- `tests/framework-validation.test.ts` — input validation.

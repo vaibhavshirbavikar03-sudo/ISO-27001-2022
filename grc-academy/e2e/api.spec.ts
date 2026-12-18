@@ -73,3 +73,33 @@ test("an org admin's token cannot touch another organization", async () => {
   const audit = await rest(token, "audit_logs", { method: "POST", body: JSON.stringify({ action: "auth.login", entity_type: "user" }) });
   expect(audit.ok).toBe(false);
 });
+
+test("framework library: only platform admins write, others see published content only", async () => {
+  const token = await tokenFor(SEED.northwindAdmin);
+  const fw = await rest(token, "frameworks", {
+    method: "POST",
+    body: JSON.stringify({ code: "INJECTED", name: "Injected", short_name: "Inj", category_id: "f0000000-0000-4000-8000-000000000001" }),
+  });
+  expect(fw.ok).toBe(false);
+  const edit = await rest(token, "frameworks?code=eq.GDPR&select=id", { method: "PATCH", body: JSON.stringify({ name: "Hijacked" }) });
+  expect(await edit.json()).toEqual([]);
+  const drafts = (await (await rest(token, "training_modules?status=neq.published&select=id")).json()) as unknown[];
+  expect(drafts).toEqual([]);
+  // Another organization's private module is invisible.
+  const contoso = (await (await rest(token, "training_modules?organization_id=eq.b0000000-0000-4000-a000-000000000000&select=id")).json()) as unknown[];
+  expect(contoso).toEqual([]);
+  // Cannot select a framework on behalf of another organization.
+  const sel = await rest(token, "organization_frameworks", {
+    method: "POST",
+    body: JSON.stringify({
+      organization_id: "b0000000-0000-4000-a000-000000000000",
+      framework_id: "f1000000-0000-4000-8000-000000000004",
+      framework_version_id: "00000000-0000-4000-8000-000000000000",
+    }),
+  });
+  expect(sel.ok).toBe(false);
+  // Employees cannot select frameworks for their own organization either.
+  const emp = await tokenFor(SEED.northwindEmployee);
+  const empSel = await rest(emp, "organization_frameworks?framework_id=eq.f1000000-0000-4000-8000-000000000001", { method: "DELETE" });
+  expect(await empSel.json()).toEqual([]);
+});

@@ -92,6 +92,210 @@ export type Database = {
           },
         ];
       };
+      framework_categories: {
+        Row: {
+          created_at: string;
+          description: string | null;
+          id: string;
+          name: string;
+          sort_order: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          description?: string | null;
+          id?: string;
+          name: string;
+          sort_order?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          description?: string | null;
+          id?: string;
+          name?: string;
+          sort_order?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      framework_versions: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          framework_id: string;
+          id: string;
+          is_current: boolean;
+          notes: string | null;
+          published_at: string | null;
+          published_on: string | null;
+          status: Database["public"]["Enums"]["content_status"];
+          updated_at: string;
+          version_label: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          framework_id: string;
+          id?: string;
+          is_current?: boolean;
+          notes?: string | null;
+          published_at?: string | null;
+          published_on?: string | null;
+          status?: Database["public"]["Enums"]["content_status"];
+          updated_at?: string;
+          version_label: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          framework_id?: string;
+          id?: string;
+          is_current?: boolean;
+          notes?: string | null;
+          published_at?: string | null;
+          published_on?: string | null;
+          status?: Database["public"]["Enums"]["content_status"];
+          updated_at?: string;
+          version_label?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "framework_versions_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "framework_versions_framework_id_fkey";
+            columns: ["framework_id"];
+            isOneToOne: false;
+            referencedRelation: "frameworks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      frameworks: {
+        Row: {
+          category_id: string;
+          code: string;
+          created_at: string;
+          created_by: string | null;
+          description: string;
+          id: string;
+          issuing_body: string | null;
+          name: string;
+          published_at: string | null;
+          short_name: string;
+          status: Database["public"]["Enums"]["content_status"];
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          category_id: string;
+          code: string;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string;
+          id?: string;
+          issuing_body?: string | null;
+          name: string;
+          published_at?: string | null;
+          short_name: string;
+          status?: Database["public"]["Enums"]["content_status"];
+          updated_at?: string;
+        };
+        Update: {
+          category_id?: string;
+          code?: string;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string;
+          id?: string;
+          issuing_body?: string | null;
+          name?: string;
+          published_at?: string | null;
+          short_name?: string;
+          status?: Database["public"]["Enums"]["content_status"];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "frameworks_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "framework_categories";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "frameworks_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      organization_frameworks: {
+        Row: {
+          framework_id: string;
+          framework_version_id: string;
+          organization_id: string;
+          selected_at: string;
+          selected_by: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          framework_id: string;
+          framework_version_id: string;
+          organization_id: string;
+          selected_at?: string;
+          selected_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          framework_id?: string;
+          framework_version_id?: string;
+          organization_id?: string;
+          selected_at?: string;
+          selected_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "organization_frameworks_framework_id_fkey";
+            columns: ["framework_id"];
+            isOneToOne: false;
+            referencedRelation: "frameworks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "organization_frameworks_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "organization_frameworks_selected_by_fkey";
+            columns: ["selected_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "organization_frameworks_version_fkey";
+            columns: ["framework_id", "framework_version_id"];
+            isOneToOne: false;
+            referencedRelation: "framework_versions";
+            referencedColumns: ["framework_id", "id"];
+          },
+        ];
+      };
       organization_members: {
         Row: {
           created_at: string;
@@ -221,6 +425,87 @@ export type Database = {
           },
         ];
       };
+      training_modules: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          estimated_minutes: number | null;
+          framework_version_id: string | null;
+          id: string;
+          learning_objectives: string[];
+          organization_id: string | null;
+          published_at: string | null;
+          published_by: string | null;
+          sort_order: number;
+          status: Database["public"]["Enums"]["content_status"];
+          summary: string;
+          title: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          estimated_minutes?: number | null;
+          framework_version_id?: string | null;
+          id?: string;
+          learning_objectives?: string[];
+          organization_id?: string | null;
+          published_at?: string | null;
+          published_by?: string | null;
+          sort_order?: number;
+          status?: Database["public"]["Enums"]["content_status"];
+          summary?: string;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          estimated_minutes?: number | null;
+          framework_version_id?: string | null;
+          id?: string;
+          learning_objectives?: string[];
+          organization_id?: string | null;
+          published_at?: string | null;
+          published_by?: string | null;
+          sort_order?: number;
+          status?: Database["public"]["Enums"]["content_status"];
+          summary?: string;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "training_modules_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "training_modules_framework_version_id_fkey";
+            columns: ["framework_version_id"];
+            isOneToOne: false;
+            referencedRelation: "framework_versions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "training_modules_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "training_modules_published_by_fkey";
+            columns: ["published_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       users: {
         Row: {
           created_at: string;
@@ -255,6 +540,7 @@ export type Database = {
     };
     Functions: {
       accept_my_invitations: { Args: Record<PropertyKey, never>; Returns: number };
+      move_training_module: { Args: { p_direction: string; p_module: string }; Returns: undefined };
       rate_limit_hit: {
         Args: { p_key: string; p_max: number; p_window_seconds: number };
         Returns: boolean;
@@ -299,6 +585,7 @@ export type Database = {
       };
     };
     Enums: {
+      content_status: "draft" | "in_review" | "published" | "archived";
       member_role: "org_admin" | "coordinator" | "employee";
       member_status: "invited" | "active" | "inactive";
       organization_status: "pending" | "active" | "suspended";
@@ -417,6 +704,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      content_status: ["draft", "in_review", "published", "archived"],
       member_role: ["org_admin", "coordinator", "employee"],
       member_status: ["invited", "active", "inactive"],
       organization_status: ["pending", "active", "suspended"],

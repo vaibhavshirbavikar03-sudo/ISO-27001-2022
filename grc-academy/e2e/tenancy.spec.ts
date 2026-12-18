@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { SEED, expectNotFound, loginAs } from "./helpers";
+import { resetRateLimits } from "./global-setup";
+
+test.beforeAll(() => resetRateLimits());
 
 test("org admin sees only their own organization's employees", async ({ browser }) => {
   const page = await loginAs(browser, SEED.northwindAdmin);

@@ -15,13 +15,15 @@ export default async function SuperAdminDashboard() {
   const supabase = await createClient();
 
   const count = (q: PromiseLike<{ count: number | null }>) => q.then((r) => r.count ?? 0);
-  const [total, active, pending, members, pendingOrgs, audit] = await Promise.all([
+  const [total, active, pending, members, pendingOrgs, audit, frameworks, modules] = await Promise.all([
     count(supabase.from("organizations").select("id", { count: "exact", head: true })),
     count(supabase.from("organizations").select("id", { count: "exact", head: true }).eq("status", "active")),
     count(supabase.from("organizations").select("id", { count: "exact", head: true }).eq("status", "pending")),
     count(supabase.from("organization_members").select("id", { count: "exact", head: true }).neq("status", "inactive")),
     supabase.from("organizations").select("id, name, industry, created_at, status").eq("status", "pending").order("created_at").limit(5),
     supabase.from("audit_logs").select("id, action, actor_email, created_at").order("created_at", { ascending: false }).limit(8),
+    count(supabase.from("frameworks").select("id", { count: "exact", head: true }).eq("status", "published")),
+    count(supabase.from("training_modules").select("id", { count: "exact", head: true }).is("organization_id", null).eq("status", "published")),
   ]);
 
   return (
@@ -33,8 +35,8 @@ export default async function SuperAdminDashboard() {
         <StatCard label="Active organizations" value={formatNumber(active)} icon={<CircleCheck aria-hidden className={ic} />} />
         <StatCard label="Awaiting approval" value={formatNumber(pending)} icon={<Hourglass aria-hidden className={ic} />} />
         <StatCard label="Registered employees" value={formatNumber(members)} hint="Active and invited members" icon={<Users aria-hidden className={ic} />} />
-        <StatCard label="Active frameworks" value={null} hint="Available from Phase 3" icon={<Library aria-hidden className={ic} />} />
-        <StatCard label="Training modules" value={null} hint="Available from Phase 4" icon={<BookOpen aria-hidden className={ic} />} />
+        <StatCard label="Published frameworks" value={formatNumber(frameworks)} icon={<Library aria-hidden className={ic} />} />
+        <StatCard label="Published modules" value={formatNumber(modules)} hint="Platform module outlines" icon={<BookOpen aria-hidden className={ic} />} />
       </section>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">

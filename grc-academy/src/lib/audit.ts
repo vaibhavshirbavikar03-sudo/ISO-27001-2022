@@ -21,7 +21,25 @@ export type AuditAction =
   | "member.deactivated"
   | "member.reactivated"
   | "member.invite_resent"
-  | "member.imported";
+  | "member.imported"
+  | "framework_category.created"
+  | "framework_category.updated"
+  | "framework_category.deleted"
+  | "framework.created"
+  | "framework.updated"
+  | "framework.status_changed"
+  | "framework_version.created"
+  | "framework_version.updated"
+  | "framework_version.status_changed"
+  | "framework_version.made_current"
+  | "training_module.created"
+  | "training_module.updated"
+  | "training_module.status_changed"
+  | "training_module.reordered"
+  | "training_module.deleted"
+  | "organization_framework.selected"
+  | "organization_framework.removed"
+  | "organization_framework.version_changed";
 
 export interface AuditEvent {
   action: AuditAction;

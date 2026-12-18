@@ -23,7 +23,7 @@ export type NavIcon =
   | "bell";
 
 /** Highest completed development phase. Sections of later phases render a placeholder. */
-export const CURRENT_PHASE = 2;
+export const CURRENT_PHASE = 3;
 
 export interface NavItem {
   label: string;
