@@ -101,29 +101,36 @@ select results_eq($$ select version_label from public.framework_versions where f
   array['v2'], 'exactly one current version remains');
 select lives_ok($$ update public.framework_versions set status = 'archived' where id = 'f9100000-0000-4000-8000-000000000001' $$,
   'the former current version can now be archived');
-select lives_ok($$ insert into public.training_modules (id, framework_version_id, title, status) values ('f9200000-0000-4000-8000-000000000001', 'f9100000-0000-4000-8000-000000000001', 'Late module', 'in_review') $$,
-  'a module can be submitted for review');
-select throws_ok($$ update public.training_modules set status = 'published' where id = 'f9200000-0000-4000-8000-000000000001' $$,
+select lives_ok($$ insert into public.training_modules (id, framework_version_id, title) values ('f9200000-0000-4000-8000-000000000001', 'f9100000-0000-4000-8000-000000000001', 'Late module') $$,
+  'a draft module can be added');
+select lives_ok($$ insert into public.training_lessons (module_id, title) values ('f9200000-0000-4000-8000-000000000001', 'Late lesson') $$,
+  'a lesson can be added to a draft module');
+select lives_ok($$ select public.review_module('f9200000-0000-4000-8000-000000000001', 'submitted') $$, 'a module can be submitted for review');
+select throws_ok($$ select public.review_module('f9200000-0000-4000-8000-000000000001', 'approved') $$,
   '23514', 'Modules of an archived version cannot be published', 'modules cannot be published under an archived version');
 
--- Review gate.
+-- Review gate (status changes only through review_module).
 select throws_ok($$ insert into public.training_modules (framework_version_id, title, status) values ('f9100000-0000-4000-8000-000000000002', 'Unreviewed', 'published') $$,
   '23514', 'Submit the module for review before publishing it', 'modules cannot be inserted as published');
 select throws_ok(format($$ update public.training_modules set status = 'published' where id = %L $$, :mod_draft),
-  '23514', 'Submit the module for review before publishing it', 'a draft module cannot skip review');
+  '42501', null, 'module status cannot be changed directly');
+select throws_ok(format($$ select public.review_module(%L, 'approved') $$, :mod_draft),
+  '23514', null, 'a draft module cannot skip review');
 select throws_ok(format($$ update public.training_modules set title = 'Edited live' where id = %L $$, :mod_pub),
   '23514', null, 'published modules cannot be edited in place');
 select lives_ok(format($$ update public.training_modules set sort_order = sort_order where id = %L $$, :mod_pub),
   'non-content fields of published modules can change (reordering)');
-select lives_ok(format($$ update public.training_modules set status = 'in_review' where id = %L $$, :mod_draft), 'a draft can be submitted for review');
-select lives_ok(format($$ update public.training_modules set status = 'published' where id = %L $$, :mod_draft), 'a reviewed module can be published');
+select lives_ok(format($$ insert into public.training_lessons (module_id, title) values (%L, 'Lesson one') $$, :mod_draft), 'lesson added');
+select lives_ok(format($$ select public.review_module(%L, 'submitted') $$, :mod_draft), 'a draft can be submitted for review');
+select lives_ok(format($$ select public.review_module(%L, 'approved') $$, :mod_draft), 'a reviewed module can be published');
 select isnt((select published_by from public.training_modules where id = :mod_draft), null, 'the publisher is recorded');
-select lives_ok(format($$ update public.training_modules set status = 'draft' where id = %L $$, :mod_draft), 'status changes on published modules are allowed (restore path)');
+select lives_ok(format($$ select public.review_module(%L, 'archived') $$, :mod_draft), 'a published module can be archived');
+select lives_ok(format($$ select public.review_module(%L, 'restored') $$, :mod_draft), 'an archived module can be restored to draft');
 
 -- Module ordering.
 select lives_ok(format('select public.move_training_module(%L, %L)', :mod_pub, 'down'), 'super admin can reorder modules');
 select results_eq($$ select title from public.training_modules where framework_version_id = (select id from public.framework_versions where framework_id = 'f1000000-0000-4000-8000-000000000001' and is_current) order by sort_order, id $$,
-  array['(Sample) Handling information safely', '(Sample) Why information security matters', '(Sample) Reporting security incidents'], 'module moved down one place');
+  array['Information security essentials (ISO/IEC 27001)', '(Sample) Handling information safely', '(Sample) Why information security matters', '(Sample) Reporting security incidents'], 'module moved down one place (starter module stays first)');
 select results_eq(format($$ with d as (delete from public.training_modules where id = %L returning 1) select count(*)::int from d $$, :mod_pub),
   array[0], 'published modules cannot be deleted');
 select results_eq(format($$ with d as (delete from public.training_modules where id = %L returning 1) select count(*)::int from d $$, :mod_draft),

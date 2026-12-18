@@ -13,7 +13,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture, ER diagram, s
 | 1 | Project setup, theme, navigation, auth screens, role dashboard layouts | Done |
 | 2 | Authentication, organization registration & activation, departments, employees, RLS, audit log | Done |
 | 3 | Framework library: categories, frameworks, versions, module outlines with review gate, organization framework selection | Done |
-| 4–9 | Training content, assignments, learning portal, assessments, certificates & reports, hardening & deploy | Planned |
+| 4 | Training content: lessons, document/video uploads to private storage, organization-specific modules and policies, review and publishing workflow | Done |
+| 5–9 | Assignments, learning portal, assessments, certificates & reports, hardening & deploy | Planned |
 
 ## Local development
 
@@ -56,6 +57,13 @@ sample data, and is applied in production too. **Have a compliance reviewer chec
 descriptions before go-live.** ISO/IEC 27701 also has a draft "2025" version to verify before publishing.
 Everything can be changed afterwards in **Super Admin → Framework Library** without code changes.
 
+### Starter training content
+
+Migration `20261218000005_starter_content.sql` adds one introductory module (two lessons with practical examples,
+scenarios and key takeaways) for each of the 10 frameworks. The text is original awareness material **drafted with AI
+assistance**, so every module is a **draft flagged "AI-assisted"**: organizations cannot see it until a Super Admin opens
+it in **Training Content**, reviews and edits it, confirms the human review and approves it.
+
 ## Scripts
 
 | Command | Purpose |
@@ -89,6 +97,8 @@ The local settings live in `supabase/config.jsonc`. For a hosted project, mirror
 - **Auth → Email:** enable *Confirm email*; minimum password length 12, require lower/upper/digits.
 - **Auth → Email templates:** use the templates in `supabase/templates/` (their links go to `/auth/confirm` with `token_hash`).
 - **Auth → SMTP:** configure a real email provider (the built-in sender is heavily rate-limited).
+- **Storage:** the private `training-content` bucket (200 MB per file, allow-listed types) is created by migration. Set the
+  project's global upload limit (Storage → Settings) to at least 200 MB; files over 50 MB need a paid Supabase plan.
 - Apply migrations with `supabase db push`. **Do not run `seed.sql` in production.** Create the first Super Admin by
   signing up normally and then running `update public.users set is_super_admin = true where email = '…';` in the SQL editor.
 

@@ -8,7 +8,8 @@ import type { Database } from "@/types/database";
  *
  * Use only after a server-side authorization guard, and only for operations
  * that cannot run as the user: auth admin (invitations, bans), registration,
- * audit writes and rate limiting. Never import from client components —
+ * audit writes, rate limiting and storage signing
+ * (signed URLs are issued only after the caller's access was checked under RLS). Never import from client components —
  * the `server-only` import makes that a build error.
  */
 let adminClient: ReturnType<typeof createClient<Database>> | null = null;

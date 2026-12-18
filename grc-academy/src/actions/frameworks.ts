@@ -202,68 +202,45 @@ export async function makeVersionCurrent(_prev: ActionState, formData: FormData)
 }
 
 // ------------------------------------------------------------------- modules
+/** Add a platform module outline (draft) to a framework version. Details, lessons and review live under /admin/content. */
 export async function savePlatformModule(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { profile } = await requireSuperAdmin();
   const values = formValues(formData);
-  const id = formData.get("id") ? uuidSchema.safeParse(formData.get("id")) : null;
-  const versionId = formData.get("frameworkVersionId") ? uuidSchema.safeParse(formData.get("frameworkVersionId")) : null;
-  if ((id && !id.success) || (!id && !versionId?.success)) return errorState("Invalid request.");
+  const versionId = uuidSchema.safeParse(formData.get("frameworkVersionId"));
+  if (!versionId.success) return errorState("Invalid request.");
   const parsed = moduleSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return errorState(INVALID, { fieldErrors: fieldErrors(parsed.error), values });
   const d = parsed.data;
-  const row = { title: d.title, summary: d.summary, learning_objectives: d.learningObjectives, estimated_minutes: d.estimatedMinutes };
 
   const supabase = await createClient();
-  if (id) {
-    const { data, error } = await supabase.from("training_modules").update(row).eq("id", id.data).is("organization_id", null).select("id").maybeSingle();
-    if (error || !data) {
-      if (error?.code !== "23514") console.error("[modules] update failed", error?.message);
-      return errorState(dbMessage(error, "The module could not be saved."), { values });
-    }
-    await audit(profile.id, "training_module.updated", "training_module", data.id, { title: d.title });
-    refresh();
-    return successState("Module saved.", { values });
-  }
-
-  const vId = versionId!.success ? versionId!.data : "";
   const { data: last } = await supabase
     .from("training_modules")
     .select("sort_order")
-    .eq("framework_version_id", vId)
+    .eq("framework_version_id", versionId.data)
     .is("organization_id", null)
     .order("sort_order", { ascending: false })
     .limit(1)
     .maybeSingle();
   const { data, error } = await supabase
     .from("training_modules")
-    .insert({ ...row, framework_version_id: vId, sort_order: (last?.sort_order ?? 0) + 10, created_by: profile.id })
+    .insert({
+      title: d.title,
+      summary: d.summary,
+      learning_objectives: d.learningObjectives,
+      estimated_minutes: d.estimatedMinutes,
+      framework_version_id: versionId.data,
+      sort_order: (last?.sort_order ?? 0) + 10,
+      created_by: profile.id,
+    })
     .select("id")
     .single();
   if (error || !data) {
     console.error("[modules] create failed", error?.message);
     return errorState("The module could not be created.", { values });
   }
-  await audit(profile.id, "training_module.created", "training_module", data.id, { title: d.title, framework_version_id: vId });
+  await audit(profile.id, "training_module.created", "training_module", data.id, { title: d.title, framework_version_id: versionId.data });
   refresh();
-  return successState(`Module "${d.title}" added as a draft.`);
-}
-
-export async function setModuleStatus(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { profile } = await requireSuperAdmin();
-  const parsed = statusChangeSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return errorState("Invalid request.");
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("training_modules")
-    .update({ status: parsed.data.status })
-    .eq("id", parsed.data.id)
-    .is("organization_id", null)
-    .select("id, title")
-    .maybeSingle();
-  if (error || !data) return errorState(dbMessage(error, "The module status could not be changed."));
-  await audit(profile.id, "training_module.status_changed", "training_module", data.id, { status: parsed.data.status });
-  refresh();
-  return successState(`Module is now ${parsed.data.status.replace("_", " ")}.`);
+  return successState(`Module "${d.title}" added as a draft. Open it to add lessons.`);
 }
 
 const moveSchema = z.object({ id: uuidSchema, direction: z.enum(["up", "down"]) });
@@ -278,16 +255,4 @@ export async function moveModule(_prev: ActionState, formData: FormData): Promis
   await audit(profile.id, "training_module.reordered", "training_module", parsed.data.id, { direction: parsed.data.direction });
   refresh();
   return successState("Moved.");
-}
-
-export async function deleteModule(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { profile } = await requireSuperAdmin();
-  const id = uuidSchema.safeParse(formData.get("id"));
-  if (!id.success) return errorState("Invalid request.");
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("training_modules").delete().eq("id", id.data).is("organization_id", null).select("id, title").maybeSingle();
-  if (error || !data) return errorState("Only draft modules can be deleted. Archive published modules instead.");
-  await audit(profile.id, "training_module.deleted", "training_module", data.id, { title: data.title });
-  refresh();
-  return successState(`Module "${data.title}" deleted.`);
 }

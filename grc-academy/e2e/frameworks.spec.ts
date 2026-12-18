@@ -62,12 +62,20 @@ test("super admin creates a framework with a version and a reviewed module", asy
   await expect(page.getByText('Module "E2E module" added as a draft.')).toBeVisible();
   await page.reload();
 
+  // Review happens in the content workspace; a module needs a lesson first.
+  await page.getByRole("link", { name: "E2E module" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "E2E module" })).toBeVisible();
+  await page.getByLabel("New lesson title").fill("E2E lesson");
+  await page.getByRole("button", { name: "Add lesson" }).click();
+  await expect(page.getByLabel("Lesson title")).toHaveValue("E2E lesson");
+  await page.getByRole("link", { name: "Back to module" }).click();
   await confirmClick(page, "Submit for review");
-  await expect(page.getByRole("button", { name: "Approve & publish" })).toBeVisible();
-  await confirmClick(page, "Approve & publish");
-  await expect(page.getByRole("button", { name: "Archive", exact: true }).last()).toBeVisible();
-  await expect(page.locator("li").filter({ hasText: "E2E module" }).getByText("Published")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve and publish" })).toBeVisible();
+  await confirmClick(page, "Approve and publish");
+  await expect(page.getByRole("button", { name: "Archive module" })).toBeVisible();
 
+  await page.goto(frameworkUrl);
+  await expect(page.locator("li").filter({ hasText: "E2E module" }).getByText("Published")).toBeVisible();
   await confirmClick(page, "Publish framework");
   await expect(page.getByRole("button", { name: "Archive framework" })).toBeVisible();
 });

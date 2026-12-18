@@ -60,13 +60,16 @@ export default async function OrgFrameworkDetailPage({ params }: PageProps<"/org
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Card>
-          <CardHeader title="Training modules" description="Published platform modules for this version." />
+          <CardHeader title="Training modules" description="Published platform modules for this version. Open one to preview its lessons." />
           {modules && modules.length > 0 ? (
             <ol className="divide-y divide-border">
               {modules.map((m, i) => (
                 <li key={m.id} className="px-5 py-4">
                   <p className="font-medium text-ink">
-                    {i + 1}. {m.title}
+                    {i + 1}.{" "}
+                    <Link href={`/org/content/${m.id}/preview?from=${fw.id}`} className="text-brand hover:underline">
+                      {m.title}
+                    </Link>
                     {m.estimated_minutes && <span className="ml-2 text-xs font-normal text-muted">{m.estimated_minutes} min</span>}
                   </p>
                   {m.summary && <p className="mt-1 text-sm text-muted">{m.summary}</p>}

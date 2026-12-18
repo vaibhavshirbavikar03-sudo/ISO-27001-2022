@@ -46,6 +46,68 @@ export type Database = {
         };
         Relationships: [];
       };
+      content_reviews: {
+        Row: {
+          action: Database["public"]["Enums"]["review_action"];
+          actor_user_id: string | null;
+          ai_attested: boolean;
+          comment: string | null;
+          created_at: string;
+          from_status: Database["public"]["Enums"]["content_status"];
+          id: number;
+          module_id: string;
+          organization_id: string | null;
+          to_status: Database["public"]["Enums"]["content_status"];
+        };
+        ComputedFields: never;
+        Insert: {
+          action: Database["public"]["Enums"]["review_action"];
+          actor_user_id?: string | null;
+          ai_attested?: boolean;
+          comment?: string | null;
+          created_at?: string;
+          from_status: Database["public"]["Enums"]["content_status"];
+          id?: never;
+          module_id: string;
+          organization_id?: string | null;
+          to_status: Database["public"]["Enums"]["content_status"];
+        };
+        Update: {
+          action?: Database["public"]["Enums"]["review_action"];
+          actor_user_id?: string | null;
+          ai_attested?: boolean;
+          comment?: string | null;
+          created_at?: string;
+          from_status?: Database["public"]["Enums"]["content_status"];
+          id?: never;
+          module_id?: string;
+          organization_id?: string | null;
+          to_status?: Database["public"]["Enums"]["content_status"];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "content_reviews_actor_user_id_fkey";
+            columns: ["actor_user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "content_reviews_module_id_fkey";
+            columns: ["module_id"];
+            isOneToOne: false;
+            referencedRelation: "training_modules";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "content_reviews_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       departments: {
         Row: {
           coordinator_member_id: string | null;
@@ -425,14 +487,143 @@ export type Database = {
           },
         ];
       };
+      training_assets: {
+        Row: {
+          created_at: string;
+          file_name: string;
+          id: string;
+          kind: Database["public"]["Enums"]["asset_kind"];
+          lesson_id: string;
+          mime_type: string;
+          module_id: string;
+          organization_id: string | null;
+          size_bytes: number;
+          storage_path: string;
+          uploaded_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          file_name: string;
+          id?: string;
+          kind: Database["public"]["Enums"]["asset_kind"];
+          lesson_id: string;
+          mime_type: string;
+          module_id: string;
+          organization_id?: string | null;
+          size_bytes: number;
+          storage_path: string;
+          uploaded_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          file_name?: string;
+          id?: string;
+          kind?: Database["public"]["Enums"]["asset_kind"];
+          lesson_id?: string;
+          mime_type?: string;
+          module_id?: string;
+          organization_id?: string | null;
+          size_bytes?: number;
+          storage_path?: string;
+          uploaded_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "training_assets_lesson_fkey";
+            columns: ["module_id", "lesson_id"];
+            isOneToOne: false;
+            referencedRelation: "training_lessons";
+            referencedColumns: ["module_id", "id"];
+          },
+          {
+            foreignKeyName: "training_assets_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "training_assets_uploaded_by_fkey";
+            columns: ["uploaded_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      training_lessons: {
+        Row: {
+          body: NonNullable<Json>;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          min_seconds: number;
+          module_id: string;
+          organization_id: string | null;
+          sort_order: number;
+          title: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body?: NonNullable<Json>;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          min_seconds?: number;
+          module_id: string;
+          organization_id?: string | null;
+          sort_order?: number;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          body?: NonNullable<Json>;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          min_seconds?: number;
+          module_id?: string;
+          organization_id?: string | null;
+          sort_order?: number;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "training_lessons_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "training_lessons_module_id_fkey";
+            columns: ["module_id"];
+            isOneToOne: false;
+            referencedRelation: "training_modules";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "training_lessons_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       training_modules: {
         Row: {
+          ai_assisted: boolean;
           created_at: string;
           created_by: string | null;
           estimated_minutes: number | null;
           framework_version_id: string | null;
           id: string;
           learning_objectives: string[];
+          module_type: Database["public"]["Enums"]["module_type"];
           organization_id: string | null;
           published_at: string | null;
           published_by: string | null;
@@ -444,12 +635,14 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          ai_assisted?: boolean;
           created_at?: string;
           created_by?: string | null;
           estimated_minutes?: number | null;
           framework_version_id?: string | null;
           id?: string;
           learning_objectives?: string[];
+          module_type?: Database["public"]["Enums"]["module_type"];
           organization_id?: string | null;
           published_at?: string | null;
           published_by?: string | null;
@@ -460,12 +653,14 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          ai_assisted?: boolean;
           created_at?: string;
           created_by?: string | null;
           estimated_minutes?: number | null;
           framework_version_id?: string | null;
           id?: string;
           learning_objectives?: string[];
+          module_type?: Database["public"]["Enums"]["module_type"];
           organization_id?: string | null;
           published_at?: string | null;
           published_by?: string | null;
@@ -540,6 +735,7 @@ export type Database = {
     };
     Functions: {
       accept_my_invitations: { Args: Record<PropertyKey, never>; Returns: number };
+      move_training_lesson: { Args: { p_direction: string; p_lesson: string }; Returns: undefined };
       move_training_module: { Args: { p_direction: string; p_module: string }; Returns: undefined };
       rate_limit_hit: {
         Args: { p_key: string; p_max: number; p_window_seconds: number };
@@ -561,6 +757,15 @@ export type Database = {
       register_organization: {
         Args: { p_industry: string; p_name: string; p_size_band: string; p_user_id: string };
         Returns: string;
+      };
+      review_module: {
+        Args: {
+          p_action: Database["public"]["Enums"]["review_action"];
+          p_ai_attested?: boolean;
+          p_comment?: string;
+          p_module: string;
+        };
+        Returns: Database["public"]["Enums"]["content_status"];
       };
       set_organization_status: {
         Args: { p_org: string; p_status: Database["public"]["Enums"]["organization_status"] };
@@ -585,10 +790,13 @@ export type Database = {
       };
     };
     Enums: {
+      asset_kind: "pdf" | "presentation" | "document" | "video" | "image";
       content_status: "draft" | "in_review" | "published" | "archived";
       member_role: "org_admin" | "coordinator" | "employee";
       member_status: "invited" | "active" | "inactive";
+      module_type: "course" | "policy";
       organization_status: "pending" | "active" | "suspended";
+      review_action: "submitted" | "approved" | "changes_requested" | "archived" | "restored";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -704,10 +912,13 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      asset_kind: ["pdf", "presentation", "document", "video", "image"],
       content_status: ["draft", "in_review", "published", "archived"],
       member_role: ["org_admin", "coordinator", "employee"],
       member_status: ["invited", "active", "inactive"],
+      module_type: ["course", "policy"],
       organization_status: ["pending", "active", "suspended"],
+      review_action: ["submitted", "approved", "changes_requested", "archived", "restored"],
     },
   },
 } as const;

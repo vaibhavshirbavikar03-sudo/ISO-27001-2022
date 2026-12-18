@@ -15,6 +15,7 @@ export const RATE_LIMITS = {
   register: { bucket: "register", max: 5, windowSeconds: 60 * 60 },
   passwordReset: { bucket: "password_reset", max: 5, windowSeconds: 60 * 60 },
   invite: { bucket: "invite", max: 100, windowSeconds: 60 * 60 },
+  upload: { bucket: "upload", max: 60, windowSeconds: 60 * 60 },
 } satisfies Record<string, RateLimitRule>;
 
 /**

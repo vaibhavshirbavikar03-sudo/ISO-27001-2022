@@ -103,3 +103,48 @@ test("framework library: only platform admins write, others see published conten
   const empSel = await rest(emp, "organization_frameworks?framework_id=eq.f1000000-0000-4000-8000-000000000001", { method: "DELETE" });
   expect(await empSel.json()).toEqual([]);
 });
+
+test("training content: no direct storage access, no status changes without review, no cross-tenant reads", async () => {
+  const token = await tokenFor(SEED.northwindAdmin);
+  // Users have no storage policies: uploads and reads need a server-issued signed URL.
+  const upload = await fetch(`${API}/storage/v1/object/training-content/a0000000-0000-4000-a000-000000000000/x.pdf`, {
+    method: "POST",
+    headers: { apikey: KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/pdf" },
+    body: "%PDF-1.4",
+  });
+  expect(upload.ok).toBe(false);
+  const list = await fetch(`${API}/storage/v1/object/list/training-content`, {
+    method: "POST",
+    headers: { apikey: KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ prefix: "" }),
+  });
+  expect(list.ok ? ((await list.json()) as unknown[]).length : 0).toBe(0);
+
+  // Status changes go only through review_module (column privilege revoked).
+  const status = await rest(token, "training_modules?id=eq.d1000000-0000-4000-a000-000000000003", { method: "PATCH", body: JSON.stringify({ status: "published" }) });
+  expect(status.ok).toBe(false);
+  // Cannot review another organization's module.
+  const review = await rest(token, "rpc/review_module", { method: "POST", body: JSON.stringify({ p_module: "d2000000-0000-4000-a000-000000000001", p_action: "archived" }) });
+  expect(review.ok).toBe(false);
+  // Another organization's lessons are invisible; review history is not writable.
+  const lessons = (await (await rest(token, "training_lessons?select=id&module_id=eq.d2000000-0000-4000-a000-000000000001")).json()) as unknown[];
+  expect(lessons).toEqual([]);
+  const forged = await rest(token, "content_reviews", {
+    method: "POST",
+    body: JSON.stringify({ module_id: "d1000000-0000-4000-a000-000000000003", action: "approved", from_status: "in_review", to_status: "published" }),
+  });
+  expect(forged.ok).toBe(false);
+  // Assets cannot be pointed at another organization's storage folder.
+  const asset = await rest(token, "training_assets", {
+    method: "POST",
+    body: JSON.stringify({
+      lesson_id: "d3000000-0000-4000-a000-000000000004",
+      kind: "pdf",
+      file_name: "x.pdf",
+      storage_path: "b0000000-0000-4000-a000-000000000000/d2000000-0000-4000-a000-000000000001/d3000000-0000-4000-a000-000000000004/00000000-0000-4000-a000-000000000000.pdf",
+      mime_type: "application/pdf",
+      size_bytes: 1,
+    }),
+  });
+  expect(asset.ok).toBe(false);
+});

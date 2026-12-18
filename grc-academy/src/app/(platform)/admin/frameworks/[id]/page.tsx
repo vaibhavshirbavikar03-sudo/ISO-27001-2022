@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteModule, makeVersionCurrent, moveModule, setFrameworkStatus, setModuleStatus, setVersionStatus } from "@/actions/frameworks";
+import { makeVersionCurrent, moveModule, setFrameworkStatus, setVersionStatus } from "@/actions/frameworks";
 import { ConfirmActionButton } from "@/components/forms/confirm-action-button";
 import { FrameworkForm } from "@/components/frameworks/framework-form";
 import { ModuleForm } from "@/components/frameworks/module-form";
@@ -14,17 +14,6 @@ import { cn } from "@/lib/utils";
 import { uuidSchema } from "@/lib/validation/organization";
 
 export const metadata: Metadata = { title: "Framework" };
-
-/** Allowed manual transitions for a training module. */
-const MODULE_NEXT: Record<string, { status: string; label: string }[]> = {
-  draft: [{ status: "in_review", label: "Submit for review" }],
-  in_review: [
-    { status: "published", label: "Approve & publish" },
-    { status: "draft", label: "Return to draft" },
-  ],
-  published: [{ status: "archived", label: "Archive" }],
-  archived: [{ status: "draft", label: "Restore as draft" }],
-};
 
 export default async function FrameworkDetailPage({ params, searchParams }: PageProps<"/admin/frameworks/[id]">) {
   await requireSuperAdmin();
@@ -52,7 +41,7 @@ export default async function FrameworkDetailPage({ params, searchParams }: Page
   const { data: modules } = selected
     ? await supabase
         .from("training_modules")
-        .select("id, title, summary, learning_objectives, estimated_minutes, sort_order, status")
+        .select("id, title, summary, learning_objectives, estimated_minutes, sort_order, status, ai_assisted, training_lessons(count)")
         .eq("framework_version_id", selected.id)
         .is("organization_id", null)
         .order("sort_order")
@@ -160,7 +149,7 @@ export default async function FrameworkDetailPage({ params, searchParams }: Page
             <Card>
               <CardHeader
                 title={`Training modules — version ${selected.version_label}`}
-                description="Module outlines for this version. Lessons and materials are added in the content workflow."
+                description="Open a module to write lessons, attach files and take it through review."
               />
               {modules && modules.length > 0 ? (
                 <ol className="divide-y divide-border">
@@ -169,14 +158,16 @@ export default async function FrameworkDetailPage({ params, searchParams }: Page
                       <div className="min-w-0">
                         <p className="flex flex-wrap items-center gap-2 font-medium text-ink">
                           <span className="text-muted tabular-nums">{i + 1}.</span>
-                          <Link href={`/admin/frameworks/${fw.id}/modules/${m.id}`} className="text-brand hover:underline">
+                          <Link href={`/admin/content/${m.id}`} className="text-brand hover:underline">
                             {m.title}
                           </Link>
                           <ContentStatusBadge status={m.status} />
                         </p>
                         {m.summary && <p className="mt-1 text-sm text-muted">{m.summary}</p>}
                         <p className="mt-1 text-xs text-muted">
-                          {m.learning_objectives.length} objective(s){m.estimated_minutes ? ` · ${m.estimated_minutes} min` : ""}
+                          {m.training_lessons[0]?.count ?? 0} lesson(s) · {m.learning_objectives.length} objective(s)
+                          {m.estimated_minutes ? ` · ${m.estimated_minutes} min` : ""}
+                          {m.ai_assisted ? " · AI-assisted" : ""}
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-wrap items-start gap-2 sm:justify-end">
@@ -184,25 +175,9 @@ export default async function FrameworkDetailPage({ params, searchParams }: Page
                         {i < modules.length - 1 && (
                           <ConfirmActionButton action={moveModule} fields={{ id: m.id, direction: "down" }} label="Move down" variant="ghost" />
                         )}
-                        {MODULE_NEXT[m.status]?.map((t) => (
-                          <ConfirmActionButton
-                            key={t.status}
-                            action={setModuleStatus}
-                            fields={{ id: m.id, status: t.status }}
-                            label={t.label}
-                            variant={t.status === "published" ? "primary" : "secondary"}
-                            confirm={
-                              t.status === "published"
-                                ? `Publish "${m.title}"? Confirm the content has been reviewed and approved.`
-                                : t.status === "archived"
-                                  ? `Archive "${m.title}"? Organizations will no longer see it.`
-                                  : undefined
-                            }
-                          />
-                        ))}
-                        {m.status === "draft" && (
-                          <ConfirmActionButton action={deleteModule} fields={{ id: m.id }} label="Delete" variant="ghost" confirm={`Delete "${m.title}"?`} />
-                        )}
+                        <Link href={`/admin/content/${m.id}`} className={buttonClasses("secondary", "sm")}>
+                          {m.status === "draft" ? "Edit" : m.status === "in_review" ? "Review" : "Open"}
+                        </Link>
                       </div>
                     </li>
                   ))}
@@ -240,7 +215,7 @@ export default async function FrameworkDetailPage({ params, searchParams }: Page
           </Card>
           {selected && (
             <Card>
-              <CardHeader title="Add module" description={`To version ${selected.version_label}. New modules start as drafts and must be reviewed before publishing.`} />
+              <CardHeader title="Add module" description={`To version ${selected.version_label}. New modules start as drafts; add lessons, then submit them for review.`} />
               <CardBody>
                 <ModuleForm frameworkVersionId={selected.id} />
               </CardBody>

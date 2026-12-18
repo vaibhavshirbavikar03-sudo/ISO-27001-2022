@@ -1,6 +1,6 @@
 # GRC Academy — Architecture & Development Plan
 
-Status: **Phase 3 complete (framework library)**. Phases 4–9 pending approval.
+Status: **Phase 4 complete (training content)**. Phases 5–9 pending approval.
 
 ---
 
@@ -358,7 +358,7 @@ External accounts needed: **Supabase project** (URL, anon key, service-role key)
 | 1 | Project setup, theme, sidebar, auth screens, role dashboard layouts, responsive shell | **Done** |
 | 2 | Supabase schema (orgs, users, members, departments, audit), RLS, auth flows, org registration/activation, department & employee management, `proxy.ts` gating | **Done** |
 | 3 | Framework library: frameworks, versions, categories, modules, publish/archive, seed for 10 frameworks (metadata) | **Done** |
-| 4 | Training content: lessons, objectives, uploads (private storage), custom org content, review workflow | Pending |
+| 4 | Training content: lessons, objectives, uploads (private storage), custom org content, review workflow | **Done** |
 | 5 | Assignments: targets, deadlines, pass %, retakes, cert toggle, status engine, reminders | Pending |
 | 6 | Employee portal: dashboard, lesson viewer, progress rules, history | Pending |
 | 7 | Assessment engine: question bank, types, randomisation, timed attempts, scoring, retakes | Pending |
@@ -438,3 +438,68 @@ All library mutations are written to the audit log (`framework*.*`, `training_mo
 - `e2e/frameworks.spec.ts` — create → version → review → publish → org selects → archive hides; role restrictions.
 - `e2e/api.spec.ts` — direct REST attempts by an org admin/employee to write the library, read drafts or another tenant's modules.
 - `tests/framework-validation.test.ts` — input validation.
+
+## 10. Phase 4 implementation notes
+
+### Content model
+- `training_modules` gains `module_type` (`course` | `policy`) and `ai_assisted`. Organization modules (`organization_id` set)
+  may link to one of the organization's selected frameworks.
+- `training_lessons`: ordered lessons with a **block-structured body** (`heading`, `paragraph`, `list`, `example`, `scenario`,
+  `takeaways`, `note`, `asset`) and `min_seconds` (completion rule used by the learner portal in Phase 6). Bodies are JSON,
+  validated by zod and a database check; they are rendered by an allow-list renderer with React escaping — no HTML is stored.
+- `training_assets`: files attached to a lesson, stored in the private `training-content` bucket at
+  `{organization_id|platform}/{module}/{lesson}/{random-uuid}.{ext}`. A trigger rejects any path outside the module's own folder.
+- `content_reviews`: append-only history of every review transition, with comment, actor and AI-review attestation.
+
+### Review workflow (enforced in the database)
+| From | Action | To | Rule |
+|---|---|---|---|
+| draft | submitted | in_review | At least one lesson required |
+| in_review | approved | published | AI-assisted modules require an explicit human-review attestation |
+| in_review | changes_requested | draft | Comment required |
+| published | archived | archived | — |
+| archived | restored | draft | — |
+
+- `public.review_module()` is the **only** way to change a module's status (the `status` column privilege is revoked).
+- Module details, lessons and files can be changed **only while the module is a draft**; in-review, published and archived
+  content is frozen, so what learners see is exactly what was approved.
+- Platform modules are reviewed by Super Admins; organization modules by that organization's Org Admins.
+- Learners see an "AI-assisted, reviewed by a person" note and an "awareness only, not legal advice" notice on every module.
+
+### File uploads
+1. `prepareUpload` (server action): authorize, rate-limit (60/hour/user), allow-list the extension, check the size per type
+   (PDF/Word 25 MB, PowerPoint 50 MB, MP4/WebM video 200 MB, PNG/JPEG/WebP 5 MB) and issue a single-use signed upload URL for a
+   server-chosen random path.
+2. The browser uploads directly to storage (the bucket itself also enforces the size cap and MIME allow-list).
+3. `finalizeUpload`: re-checks the stored object's size and MIME type and reads its first 64 bytes to verify the file signature
+   (`%PDF-`, ZIP for .pptx/.docx, `ftyp` for MP4, EBML for WebM, PNG/JPEG/WebP headers). Mismatches are deleted and audited.
+- Not accepted: SVG, HTML, legacy .ppt/.doc, macro-enabled Office files, executables.
+- Downloads go through `/api/assets/[id]`: the lookup runs **as the user under RLS**, then a short-lived signed URL is issued
+  (5 minutes; 3 hours for video so players can seek). Users have **no** storage policies, so objects cannot be listed, read or
+  written directly.
+
+### Screens
+| Path | Role | Purpose |
+|---|---|---|
+| `/admin/content` | Super Admin | Platform modules by status, review queue |
+| `/org/content` | Org Admin | Organization modules and policies; create new |
+| `…/content/[moduleId]` | both | Lessons (add, reorder, delete), details, review actions and history, delete draft |
+| `…/content/[moduleId]/lessons/[lessonId]` | both | Block editor, file upload/delete; read-only when not a draft |
+| `…/content/[moduleId]/preview` | both | Learner-style preview (Org Admins can also preview published platform modules) |
+
+### Deferred to later phases
+- Knowledge-check questions, custom quiz questions and final assessments → Phase 7 (question bank).
+- Assigning custom content to employees/departments → Phase 5. Employee lesson viewer and progress → Phase 6.
+- Policy acknowledgement by employees → Phase 6.
+- Cleanup job for abandoned uploads (objects uploaded but never finalized) and malware scanning → Phase 9.
+- Revising published content without unpublishing it (versioned revisions) → future enhancement.
+
+### Tests
+- `supabase/tests/03_training_content.test.sql` — 40 assertions: org module creation rights, lesson/asset inheritance and
+  path checks, frozen content in review, review rules (lesson required, comment required, AI attestation), role and tenant
+  isolation for modules, lessons, files and review history, forged history rejected.
+- `e2e/content.spec.ts` — author policy → upload genuine PDF, reject spoofed PDF and .exe → build lesson from blocks → preview →
+  submit (locked) → approve with attestation; file access for own employee (signed redirect), 404 for other tenants and anonymous.
+- `e2e/api.spec.ts` — direct storage upload/list with a user token, direct status change, cross-tenant review, forged history and
+  cross-tenant asset paths all rejected.
+- `tests/content.test.ts` — file rules, signatures, name sanitising, block and review validation.

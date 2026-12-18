@@ -104,3 +104,19 @@ insert into public.organization_frameworks (organization_id, framework_id, frame
 select 'a0000000-0000-4000-a000-000000000000', v.framework_id, v.id, '0000000a-0000-4000-a000-000000000001'
 from public.framework_versions v
 where v.is_current and v.framework_id in ('f1000000-0000-4000-8000-000000000001', 'f1000000-0000-4000-8000-000000000003');
+
+-- -----------------------------------------------------------------------------
+-- Phase 4 sample lessons (SAMPLE DATA — development only)
+-- -----------------------------------------------------------------------------
+insert into public.training_lessons (id, module_id, title, body, min_seconds, sort_order) values
+  ('d3000000-0000-4000-a000-000000000001', 'd1000000-0000-4000-a000-000000000001', '(Sample) What information security means',
+   '[{"type":"paragraph","text":"Sample lesson for development. Information security protects the confidentiality, integrity and availability of information."},
+     {"type":"example","title":"Sample example","text":"Locking your screen when you leave your desk keeps information confidential."},
+     {"type":"takeaways","items":["Sample takeaway one","Sample takeaway two"]}]', 30, 10),
+  ('d3000000-0000-4000-a000-000000000002', 'd1000000-0000-4000-a000-000000000002', '(Sample) Sharing files safely',
+   '[{"type":"paragraph","text":"Sample lesson for development. Share files only through approved tools and only with people who need them."},
+     {"type":"scenario","text":"Sample scenario: a stranger asks you to email them a customer list."}]', 30, 10),
+  ('d3000000-0000-4000-a000-000000000003', 'd1000000-0000-4000-a000-000000000003', '(Sample) How to report an incident',
+   '[{"type":"paragraph","text":"Sample draft lesson for development."}]', 30, 10),
+  ('d3000000-0000-4000-a000-000000000004', 'd2000000-0000-4000-a000-000000000001', '(Sample) Contoso acceptable use',
+   '[{"type":"paragraph","text":"Sample Contoso-only lesson. Only Contoso users can see this."}]', 30, 10);
