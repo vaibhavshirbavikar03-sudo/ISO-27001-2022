@@ -57,7 +57,8 @@ export type AuditAction =
   | "assignment.assignees_added"
   | "assignment.assignee_removed"
   | "assignment.cancelled"
-  | "assignment.reminded";
+  | "assignment.reminded"
+  | "policy.acknowledged";
 
 export interface AuditEvent {
   action: AuditAction;

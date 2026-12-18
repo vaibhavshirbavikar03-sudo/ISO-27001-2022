@@ -5,12 +5,14 @@ import { usePathname } from "next/navigation";
 import { NAVIGATION, isActivePath, navHref } from "@/lib/navigation";
 import { ROLE_DEFINITIONS, type Role } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import { ArrowLeft } from "lucide-react";
 import { Logo } from "./logo";
 import { NavIcon } from "./nav-icon";
 
-export function Sidebar({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
+export function Sidebar({ role, viewerRole = role, onNavigate }: { role: Role; viewerRole?: Role; onNavigate?: () => void }) {
   const pathname = usePathname();
   const roleDef = ROLE_DEFINITIONS[role];
+  const viewerDef = ROLE_DEFINITIONS[viewerRole];
 
   return (
     <div className="flex h-full flex-col bg-navy-950 text-navy-100">
@@ -19,6 +21,15 @@ export function Sidebar({ role, onNavigate }: { role: Role; onNavigate?: () => v
       </div>
 
       <nav aria-label={`${roleDef.label} navigation`} className="flex-1 overflow-y-auto px-3 pb-6">
+        {viewerRole !== role && (
+          <Link
+            href={viewerDef.basePath}
+            onClick={onNavigate}
+            className="mt-2 flex items-center gap-2 rounded-md border border-white/10 px-3 py-2 text-sm font-medium text-navy-100 hover:bg-white/5"
+          >
+            <ArrowLeft aria-hidden className="size-4" /> Back to {viewerDef.label} area
+          </Link>
+        )}
         {NAVIGATION[role].map((section, i) => (
           <div key={section.title ?? i} className="mt-5 first:mt-2">
             {section.title && (
@@ -53,7 +64,7 @@ export function Sidebar({ role, onNavigate }: { role: Role; onNavigate?: () => v
       </nav>
 
       <div className="border-t border-white/10 px-5 py-4">
-        <p className="text-xs font-medium text-navy-300">{roleDef.label}</p>
+        <p className="text-xs font-medium text-navy-300">{viewerRole === role ? roleDef.label : `${viewerDef.label} · My training`}</p>
         <p className="mt-0.5 text-xs text-navy-400">{roleDef.description}</p>
       </div>
     </div>

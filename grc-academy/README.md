@@ -15,7 +15,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture, ER diagram, s
 | 3 | Framework library: categories, frameworks, versions, module outlines with review gate, organization framework selection | Done |
 | 4 | Training content: lessons, document/video uploads to private storage, organization-specific modules and policies, review and publishing workflow | Done |
 | 5 | Training assignments: framework/module selection, all/department/individual targets, deadlines, pass % and attempts, certificate toggle, status tracking, reminders and in-app notifications | Done |
-| 6–9 | Learning portal, assessments, certificates & reports, hardening & deploy | Planned |
+| 6 | Employee learning portal: assigned training, in-order lesson viewer with server-measured reading time, policy acknowledgement, automatic status updates, training history | Done |
+| 7–9 | Assessments, certificates & reports, hardening & deploy | Planned |
 
 ## Local development
 

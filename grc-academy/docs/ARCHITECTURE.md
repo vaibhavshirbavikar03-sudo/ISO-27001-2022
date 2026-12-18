@@ -1,6 +1,6 @@
 # GRC Academy — Architecture & Development Plan
 
-Status: **Phase 5 complete (training assignments)**. Phases 6–9 pending approval.
+Status: **Phase 6 complete (employee learning portal)**. Phases 7–9 pending approval.
 
 ---
 
@@ -360,7 +360,7 @@ External accounts needed: **Supabase project** (URL, anon key, service-role key)
 | 3 | Framework library: frameworks, versions, categories, modules, publish/archive, seed for 10 frameworks (metadata) | **Done** |
 | 4 | Training content: lessons, objectives, uploads (private storage), custom org content, review workflow | **Done** |
 | 5 | Assignments: targets, deadlines, pass %, retakes, cert toggle, status engine, reminders | **Done** |
-| 6 | Employee portal: dashboard, lesson viewer, progress rules, history | Pending |
+| 6 | Employee portal: dashboard, lesson viewer, progress rules, history | **Done** |
 | 7 | Assessment engine: question bank, types, randomisation, timed attempts, scoring, retakes | Pending |
 | 8 | Certificates (PDF, verification), reports (Excel/PDF), management dashboards with charts | Pending |
 | 9 | Security testing (RLS, roles, uploads), performance, backups, production deploy | Pending |
@@ -575,4 +575,55 @@ All library mutations are written to the audit log (`framework*.*`, `training_mo
   employee notification and dashboard → coordinator department view → other tenant 404 → cancel and notify.
 - `e2e/api.spec.ts` — forged status updates, notifications and reminders by an employee; cross-tenant reads and RPC calls.
 - `tests/assignments.test.ts` — form validation, overdue derivation and completion rate.
+
+## 12. Phase 6 implementation notes
+
+### Data model (migration `20261218000007_learning_progress.sql`)
+- `lesson_progress`: per member and lesson — `seconds_spent`, `started_at`, `last_seen_at`, `completed_at`. Progress belongs to
+  the learner and module, so a module that appears in two assignments is taken once and counts for both.
+- `module_acknowledgements`: the "I have read and understood this policy" record for policy modules (statement and time).
+- Both are read-only to users (RLS: own rows; Org Admin: organization; coordinator: their departments). All writes go through
+  `start_lesson`, `record_lesson_time`, `complete_lesson` and `acknowledge_policy`.
+
+### Completion rules (enforced in the database)
+- A learner may open a lesson only through an **active, released** assignment in an active organization that includes the
+  module, while the module is published.
+- Lessons open **in order**: a lesson unlocks when all earlier lessons of its module are complete.
+- **Reading time is measured by the server.** The lesson page sends a heartbeat every 15 seconds while the tab is visible; the
+  server adds the real time since the previous heartbeat, and a gap over 45 seconds (hidden tab, sleep) adds nothing. A lesson
+  can be completed only when its `min_seconds` is reached; the page also asks the learner to scroll to the end.
+- **Policy modules** additionally require the acknowledgement, which is accepted only after every section is read (and audited
+  as `policy.acknowledged`).
+- Status: the first opened lesson moves the assignment to **In Progress**; when every lesson of every module is complete and
+  every policy acknowledged it becomes **Completed** (with `completed_at`). Overdue continues to be derived from the deadline;
+  completing late still records Completed. **Phase 7 will add "assessment passed" to the completion rule** and set Failed
+  Assessment.
+
+### Learner area
+- `/learn` is open to Employees **and** to Coordinators and Org Admins who are assigned training (their sidebars gain
+  "My Training", and the learner sidebar shows a link back to their own area).
+
+| Path | Purpose |
+|---|---|
+| `/learn` | Progress, "Continue learning" to the next lesson, pending and completed training |
+| `/learn/training` | All assigned training: to do and completed |
+| `/learn/training/[id]` | One assignment: instructions, deadline, modules with progress and Start/Continue |
+| `/learn/modules/[moduleId]` | Lessons (completed / unlocked / locked), objectives, policy acknowledgement |
+| `/learn/modules/[moduleId]/lessons/[lessonId]` | Lesson viewer with timer and "Complete lesson" |
+| `/learn/history` | Assignment history, policy acknowledgements, completed lessons |
+
+### Known limitations
+- If a module is archived or its framework version unpublished while assigned, learners can no longer open it and the
+  assignment cannot complete; administrators should cancel or re-issue the assignment. (A guard is planned with Phase 9.)
+- Time is measured per heartbeat, so a learner who keeps the page visible without reading still accrues time; the minimum is a
+  floor, not proof of attention. Knowledge checks arrive with assessments in Phase 7.
+
+### Tests
+- `supabase/tests/05_learning_progress.test.sql` — 41 assertions: lesson order, unassigned/draft/other-tenant lessons, server
+  time accounting (gaps earn nothing, no inflation), minimum time, forged progress and acknowledgements, status advancement,
+  revisiting, visibility by role and tenant, policy read-before-acknowledge, cancelled and future assignments.
+- `e2e/learning.spec.ts` — continue learning → timer-gated completion → next module → assignment completed → history; admin sees
+  completion; unassigned and other-tenant modules 404; coordinator uses "My Training" and returns to their area.
+- `e2e/api.spec.ts` — forged progress rows and immediate completion via the API are refused.
+- `tests/learning.test.ts` — progress calculations, unlocking, policy rule, navigation links.
 

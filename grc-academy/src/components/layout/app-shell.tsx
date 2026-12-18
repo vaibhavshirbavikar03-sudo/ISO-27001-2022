@@ -15,10 +15,13 @@ import { Topbar, type ShellUser } from "./topbar";
 export function AppShell({
   role,
   user,
+  viewerRole = role,
   unread = 0,
   children,
 }: {
   role: Role;
+  /** The signed-in user's own role, when it differs from the area's (`role`). */
+  viewerRole?: Role;
   user: ShellUser;
   unread?: number;
   children: ReactNode;
@@ -31,14 +34,14 @@ export function AppShell({
   return (
     <div className="min-h-dvh">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
-        <Sidebar role={role} />
+        <Sidebar role={role} viewerRole={viewerRole} />
       </aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
           <div className="absolute inset-0 bg-slate-900/50" onClick={close} aria-hidden />
           <div className="absolute inset-y-0 left-0 w-72 max-w-[85%] shadow-xl">
-            <Sidebar role={role} onNavigate={close} />
+            <Sidebar role={role} viewerRole={viewerRole} onNavigate={close} />
             <button
               type="button"
               onClick={close}
@@ -52,7 +55,7 @@ export function AppShell({
       )}
 
       <div className="flex min-h-dvh min-w-0 flex-col lg:pl-64">
-        <Topbar role={role} user={user} unread={unread} onOpenMenu={() => setOpenedAt(pathname)} />
+        <Topbar role={viewerRole} user={user} unread={unread} onOpenMenu={() => setOpenedAt(pathname)} />
         <main id="main" className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </main>

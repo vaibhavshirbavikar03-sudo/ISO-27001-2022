@@ -1,28 +1,31 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Award, BookOpen, CircleCheck } from "lucide-react";
-import { Card, CardBody, CardHeader, EmptyState, PageHeader, ProgressBar, Table, TBody, TD, TH, THead, TR, TrainingStatusBadge } from "@/components/ui";
-import { requireOrgRole } from "@/lib/auth/guards";
+import { AssignmentCard } from "@/components/learning/assignment-card";
+import { buttonClasses, Card, CardBody, CardHeader, EmptyState, PageHeader, ProgressBar } from "@/components/ui";
 import { formatDate } from "@/lib/format";
-import { createClient } from "@/lib/supabase/server";
-import { completionRate, isTrainingStatus } from "@/lib/validation/assignments";
+import { learnerOverview, pendingAssignments, requireLearner } from "@/lib/queries/learning";
+import { completionRate } from "@/lib/validation/assignments";
 
 export const metadata: Metadata = { title: "My dashboard" };
 
 export default async function EmployeeDashboard() {
-  const { profile, membership } = await requireOrgRole(["employee"]);
+  const { profile, membership } = await requireLearner();
   const firstName = profile.fullName.split(/\s+/)[0] || "there";
-  const supabase = await createClient();
-  // RLS: the employee's own, released assignments only.
-  const { data } = await supabase
-    .from("assignment_progress")
-    .select("id, title, due_on, effective_status, completed_at, assignment_status")
-    .eq("user_id", profile.id)
-    .eq("assignment_status", "active")
-    .order("due_on");
-  const rows = data ?? [];
-  const pending = rows.filter((r) => r.effective_status !== "completed" && r.effective_status !== "failed");
-  const done = rows.filter((r) => r.effective_status === "completed");
-  const rate = completionRate(done.length, rows.length);
+  const all = (await learnerOverview(profile.id)).filter((a) => a.assignmentStatus === "active");
+  const pending = pendingAssignments(all);
+  const done = all.filter((a) => a.status === "completed");
+  const rate = completionRate(done.length, all.length);
+
+  // The next lesson to take: first incomplete module of the most urgent assignment.
+  const next = pending
+    .flatMap((a) => a.modules.filter((m) => !m.progress.done).map((m) => ({ a, m })))
+    .find(({ m }) => m.progress.nextLessonId || m.progress.isPolicy);
+  const nextHref = next
+    ? next.m.progress.nextLessonId
+      ? `/learn/modules/${next.m.id}/lessons/${next.m.progress.nextLessonId}`
+      : `/learn/modules/${next.m.id}`
+    : null;
 
   return (
     <>
@@ -30,70 +33,73 @@ export default async function EmployeeDashboard() {
 
       <Card>
         <CardBody className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+          <div className="min-w-0">
             <p className="text-sm font-semibold text-ink">Overall training progress</p>
             <p className="mt-0.5 text-sm text-muted">
-              {rows.length ? `${pending.length} pending · lessons open in the learning portal (Phase 6).` : "No training has been assigned to you yet."}
+              {!all.length
+                ? "No training has been assigned to you yet."
+                : next
+                  ? `Up next: ${next.m.title} (due ${formatDate(next.a.dueOn)})`
+                  : "You're up to date."}
             </p>
+            {nextHref && (
+              <Link href={nextHref} className={`${buttonClasses("primary", "sm")} mt-3`}>
+                Continue learning
+              </Link>
+            )}
           </div>
           <div className="w-full sm:w-64">
             <ProgressBar value={rate ?? 0} label="Overall training progress" />
             <p className="mt-1.5 text-right text-xs text-muted">
-              {done.length} of {rows.length} completed
+              {done.length} of {all.length} completed
             </p>
           </div>
         </CardBody>
       </Card>
 
+      <section aria-labelledby="pending-heading" className="mt-6">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 id="pending-heading" className="text-sm font-semibold uppercase tracking-wide text-muted">
+            Pending training
+          </h2>
+          <Link href="/learn/training" className="text-sm font-medium text-brand hover:underline">
+            All training
+          </Link>
+        </div>
+        {pending.length ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            {pending.slice(0, 4).map((a) => (
+              <AssignmentCard key={a.id} a={a} />
+            ))}
+          </div>
+        ) : (
+          <Card>
+            <EmptyState icon={<BookOpen aria-hidden className="size-6" />} title="Nothing pending" description="Training assigned by your organization will appear here with its due date." />
+          </Card>
+        )}
+      </section>
+
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card className="min-w-0">
-          <CardHeader title="Pending training" />
-          {pending.length ? (
-            <Table caption="Pending training">
-              <THead>
-                <TR>
-                  <TH>Training</TH>
-                  <TH>Due</TH>
-                  <TH>Status</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {pending.map((r) => (
-                  <TR key={r.id}>
-                    <TD className="font-medium text-ink">{r.title}</TD>
-                    <TD>{formatDate(r.due_on)}</TD>
-                    <TD>
-                      <TrainingStatusBadge status={isTrainingStatus(r.effective_status) ? r.effective_status : "not_started"} />
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          ) : (
-            <EmptyState icon={<BookOpen aria-hidden className="size-6" />} title="Nothing pending" description="Training assigned by your organization will appear here with its due date." />
-          )}
-        </Card>
-        <Card className="min-w-0">
-          <CardHeader title="Completed training" />
+          <CardHeader title="Completed training" action={<Link href="/learn/history" className="text-sm font-medium text-brand hover:underline">History</Link>} />
           {done.length ? (
             <ul className="divide-y divide-border">
-              {done.map((r) => (
-                <li key={r.id} className="flex justify-between gap-3 px-5 py-3 text-sm">
-                  <span className="font-medium text-ink">{r.title}</span>
-                  <span className="text-muted">{formatDate(r.completed_at)}</span>
+              {done.slice(0, 5).map((a) => (
+                <li key={a.id} className="flex justify-between gap-3 px-5 py-3 text-sm">
+                  <span className="font-medium text-ink">{a.title}</span>
+                  <span className="shrink-0 text-muted">{formatDate(a.completedAt)}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <EmptyState icon={<CircleCheck aria-hidden className="size-6" />} title="No completed training yet" description="Completed courses and assessment scores are listed here." />
+            <EmptyState icon={<CircleCheck aria-hidden className="size-6" />} title="No completed training yet" description="Completed training is listed here." />
           )}
         </Card>
+        <Card className="min-w-0">
+          <CardHeader title="My certificates" />
+          <EmptyState icon={<Award aria-hidden className="size-6" />} title="No certificates yet" description="Certificates are issued from a later release, after you pass a training assessment." />
+        </Card>
       </div>
-
-      <Card className="mt-6">
-        <CardHeader title="My certificates" />
-        <EmptyState icon={<Award aria-hidden className="size-6" />} title="No certificates yet" description="Certificates become available after you pass a training assessment." />
-      </Card>
     </>
   );
 }

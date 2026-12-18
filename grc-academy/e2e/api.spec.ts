@@ -201,3 +201,22 @@ test("training assignments: statuses and notifications cannot be forged, other t
   });
   expect(create.ok).toBe(false);
 });
+
+test("learning progress: completion and time cannot be forged", async () => {
+  const emp = await tokenFor(SEED.northwindEmployee);
+  const lesson = "d3000000-0000-4000-a000-000000000001";
+  const forged = await rest(emp, "lesson_progress", {
+    method: "POST",
+    body: JSON.stringify({ organization_id: "a0000000-0000-4000-a000-000000000000", member_id: "a0000000-0000-4000-a000-0000000000a3", user_id: "0000000a-0000-4000-a000-000000000003", module_id: "d1000000-0000-4000-a000-000000000001", lesson_id: lesson, completed_at: new Date().toISOString(), seconds_spent: 9999 }),
+  });
+  expect(forged.ok).toBe(false);
+  const start = await rest(emp, "rpc/start_lesson", { method: "POST", body: JSON.stringify({ p_lesson: lesson }) });
+  expect(start.ok).toBe(true);
+  // Completing straight away is refused: the server has measured almost no reading time.
+  const complete = await rest(emp, "rpc/complete_lesson", { method: "POST", body: JSON.stringify({ p_lesson: lesson }) });
+  expect(complete.ok).toBe(false);
+  expect(((await complete.json()) as { message: string }).message).toMatch(/Spend at least/);
+  // Another organization's lesson cannot be opened.
+  const other = await rest(emp, "rpc/start_lesson", { method: "POST", body: JSON.stringify({ p_lesson: "d3000000-0000-4000-a000-000000000004" }) });
+  expect(other.ok).toBe(false);
+});

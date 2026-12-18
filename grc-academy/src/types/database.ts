@@ -402,6 +402,128 @@ export type Database = {
           },
         ];
       };
+      lesson_progress: {
+        Row: {
+          completed_at: string | null;
+          id: string;
+          last_seen_at: string;
+          lesson_id: string;
+          member_id: string;
+          module_id: string;
+          organization_id: string;
+          seconds_spent: number;
+          started_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          completed_at?: string | null;
+          id?: string;
+          last_seen_at?: string;
+          lesson_id: string;
+          member_id: string;
+          module_id: string;
+          organization_id: string;
+          seconds_spent?: number;
+          started_at?: string;
+          user_id: string;
+        };
+        Update: {
+          completed_at?: string | null;
+          id?: string;
+          last_seen_at?: string;
+          lesson_id?: string;
+          member_id?: string;
+          module_id?: string;
+          organization_id?: string;
+          seconds_spent?: number;
+          started_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "lesson_progress_lesson_id_fkey";
+            columns: ["lesson_id"];
+            isOneToOne: false;
+            referencedRelation: "training_lessons";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "lesson_progress_member_fkey";
+            columns: ["organization_id", "member_id"];
+            isOneToOne: false;
+            referencedRelation: "organization_members";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "lesson_progress_module_id_fkey";
+            columns: ["module_id"];
+            isOneToOne: false;
+            referencedRelation: "training_modules";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "lesson_progress_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      module_acknowledgements: {
+        Row: {
+          acknowledged_at: string;
+          id: string;
+          member_id: string;
+          module_id: string;
+          organization_id: string;
+          statement: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          acknowledged_at?: string;
+          id?: string;
+          member_id: string;
+          module_id: string;
+          organization_id: string;
+          statement: string;
+          user_id: string;
+        };
+        Update: {
+          acknowledged_at?: string;
+          id?: string;
+          member_id?: string;
+          module_id?: string;
+          organization_id?: string;
+          statement?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "module_acknowledgements_member_fkey";
+            columns: ["organization_id", "member_id"];
+            isOneToOne: false;
+            referencedRelation: "organization_members";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "module_acknowledgements_module_id_fkey";
+            columns: ["module_id"];
+            isOneToOne: false;
+            referencedRelation: "training_modules";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "module_acknowledgements_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       notifications: {
         Row: {
           body: string;
@@ -1218,11 +1340,13 @@ export type Database = {
     };
     Functions: {
       accept_my_invitations: { Args: Record<PropertyKey, never>; Returns: number };
+      acknowledge_policy: { Args: { p_module: string; p_statement: string }; Returns: undefined };
       add_assignment_targets: {
         Args: { p_assignment: string; p_department_ids: string[]; p_member_ids: string[] };
         Returns: number;
       };
       cancel_training_assignment: { Args: { p_assignment: string }; Returns: undefined };
+      complete_lesson: { Args: { p_lesson: string }; Returns: Json };
       create_training_assignment: {
         Args: {
           p_assigned_on: string;
@@ -1265,6 +1389,7 @@ export type Database = {
         };
         Returns: number;
       };
+      record_lesson_time: { Args: { p_lesson: string }; Returns: number };
       register_organization: {
         Args: { p_industry: string; p_name: string; p_size_band: string; p_user_id: string };
         Returns: string;
@@ -1304,6 +1429,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      start_lesson: { Args: { p_lesson: string }; Returns: Json };
     };
     Enums: {
       asset_kind: "pdf" | "presentation" | "document" | "video" | "image";

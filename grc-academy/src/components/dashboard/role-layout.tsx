@@ -11,14 +11,16 @@ import type { Role } from "@/lib/roles";
  * every request; a user holding a different role is sent to their own area.
  * Pages and server actions repeat the check (and RLS enforces it in the DB).
  */
-async function GuardedShell({ role, children }: { role: Role; children: ReactNode }) {
+async function GuardedShell({ role, allow, children }: { role: Role; allow: readonly Role[]; children: ReactNode }) {
   const { access, profile } = await requireSession();
-  if (roleOf(access) !== role) redirect(homePathFor(access));
+  const viewerRole = roleOf(access);
+  if (!viewerRole || (viewerRole !== role && !allow.includes(viewerRole))) redirect(homePathFor(access));
   const unread = await unreadNotificationCount();
 
   return (
     <AppShell
       role={role}
+      viewerRole={viewerRole}
       unread={unread}
       user={{
         name: profile.fullName || profile.email,
@@ -48,10 +50,16 @@ function ShellFallback() {
   );
 }
 
-export function RoleLayout({ role, children }: { role: Role; children: ReactNode }) {
+/**
+ * `allow` lists other roles that may also use this area (the learner portal is
+ * open to coordinators and Org Admins who are assigned training themselves).
+ */
+export function RoleLayout({ role, allow = [], children }: { role: Role; allow?: readonly Role[]; children: ReactNode }) {
   return (
     <Suspense fallback={<ShellFallback />}>
-      <GuardedShell role={role}>{children}</GuardedShell>
+      <GuardedShell role={role} allow={allow}>
+        {children}
+      </GuardedShell>
     </Suspense>
   );
 }

@@ -74,7 +74,7 @@ test("org admin assigns a module to one employee", async ({ browser }) => {
 test("the employee is notified and sees the training on their dashboard", async ({ browser }) => {
   const page = await loginAs(browser, SEED.northwindEmployee);
   await expect(page.getByRole("link", { name: /Notifications, \d+ unread/ })).toBeVisible();
-  await expect(page.getByRole("table", { name: "Pending training" }).getByText(title)).toBeVisible();
+  await expect(page.getByRole("link", { name: title })).toBeVisible();
   await page.getByRole("link", { name: /Notifications/ }).click();
   await expect(page.getByText(`New training assigned: ${title}`)).toBeVisible();
   await expect(page.getByText(`Reminder: ${title}`)).toBeVisible();

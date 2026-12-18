@@ -23,13 +23,15 @@ export type NavIcon =
   | "bell";
 
 /** Highest completed development phase. Sections of later phases render a placeholder. */
-export const CURRENT_PHASE = 5;
+export const CURRENT_PHASE = 6;
 
 export interface NavItem {
   label: string;
   /** Path segment below the role's base path; "" is the role dashboard. */
   segment: string;
   icon: NavIcon;
+  /** Absolute href when the item links outside the role's area (e.g. the learner portal). */
+  href?: `/${string}`;
   /** Development phase in which this section becomes functional. */
   phase: number;
   description: string;
@@ -84,6 +86,7 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
         { label: "Frameworks", segment: "frameworks", icon: "library", phase: 3, description: "Select applicable GRC frameworks." },
         { label: "Custom Content", segment: "content", icon: "upload", phase: 4, description: "Organization-specific modules, policies and files." },
         { label: "Assignments", segment: "assignments", icon: "clipboard", phase: 5, description: "Assign training, deadlines and pass criteria." },
+        { label: "My Training", segment: "my-training", href: "/learn/training", icon: "book", phase: 6, description: "Training assigned to you." },
       ],
     },
     {
@@ -106,6 +109,7 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
       items: [
         { label: "Employees", segment: "employees", icon: "users", phase: 2, description: "Employees in your department." },
         { label: "Training Status", segment: "training", icon: "clipboard", phase: 5, description: "Assignment progress and reminders." },
+        { label: "My Training", segment: "my-training", href: "/learn/training", icon: "book", phase: 6, description: "Training assigned to you." },
         { label: "Reports", segment: "reports", icon: "chart", phase: 8, description: "Department-level reports." },
       ],
     },
@@ -129,7 +133,8 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
 };
 
 /** Absolute href of a nav item for a role. */
-export function navHref(role: Role, item: Pick<NavItem, "segment">): string {
+export function navHref(role: Role, item: Pick<NavItem, "segment" | "href">): string {
+  if (item.href) return item.href;
   const base = ROLE_DEFINITIONS[role].basePath;
   return item.segment ? `${base}/${item.segment}` : base;
 }
