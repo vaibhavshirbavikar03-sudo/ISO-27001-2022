@@ -18,6 +18,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // PDF routes read the embedded fonts from disk at runtime.
+  outputFileTracingIncludes: {
+    "/api/certificates/*": ["./assets/fonts/*.ttf"],
+    "/api/reports/*": ["./assets/fonts/*.ttf"],
+  },
   turbopack: {
     rules: {
       "*.css": {

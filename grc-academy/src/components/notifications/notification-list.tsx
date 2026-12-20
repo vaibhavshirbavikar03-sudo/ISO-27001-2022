@@ -13,6 +13,7 @@ const TYPE_LABELS: Record<string, { label: string; tone: "info" | "warning" | "n
   assignment_reminder: { label: "Reminder", tone: "warning" },
   assignment_cancelled: { label: "Cancelled", tone: "neutral" },
   assessment_completed: { label: "Assessment", tone: "info" },
+  certificate_issued: { label: "Certificate", tone: "info" },
 };
 
 /**

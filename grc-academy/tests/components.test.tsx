@@ -76,9 +76,9 @@ describe("LoginForm", () => {
 
 describe("PlannedSection", () => {
   it("renders the planned phase for a known section", () => {
-    render(<PlannedSection role="org_admin" segment="reports" />);
-    expect(screen.getByRole("heading", { name: "Reports" })).toBeInTheDocument();
-    expect(screen.getByText("Reports is delivered in Phase 8")).toBeInTheDocument();
+    render(<PlannedSection role="super_admin" segment="settings" />);
+    expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.getByText("Settings is delivered in Phase 9")).toBeInTheDocument();
   });
 
   it("returns not-found for sections outside the role", () => {
@@ -87,6 +87,7 @@ describe("PlannedSection", () => {
 
   it("returns not-found for sections that are already built", () => {
     expect(() => render(<PlannedSection role="org_admin" segment="employees" />)).toThrow("NEXT_NOT_FOUND");
+    expect(() => render(<PlannedSection role="org_admin" segment="reports" />)).toThrow("NEXT_NOT_FOUND");
   });
 });
 

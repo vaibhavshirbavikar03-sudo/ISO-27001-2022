@@ -17,7 +17,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture, ER diagram, s
 | 5 | Training assignments: framework/module selection, all/department/individual targets, deadlines, pass % and attempts, certificate toggle, status tracking, reminders and in-app notifications | Done |
 | 6 | Employee learning portal: assigned training, in-order lesson viewer with server-measured reading time, policy acknowledgement, automatic status updates, training history | Done |
 | 7 | Assessment engine: question bank with review, four question types, randomized questions and options, timed attempts, automatic scoring, pass/fail, retakes, attempt history and results | Done |
-| 8–9 | Certificates & reports, hardening & deploy | Planned |
+| 8 | Certificates with unique IDs, QR codes and public verification; revocation; certificate register; employee-, department- and framework-wise reports with date and framework filters; dashboards with charts; Excel and PDF exports | Done |
+| 9 | Security testing, hardening and deployment | Planned |
 
 ## Local development
 
@@ -81,7 +82,7 @@ migration.
 | `npm run dev` | Development server |
 | `npm run build` / `npm start` | Production build / serve |
 | `npm test` | Unit and component tests (Vitest) |
-| `npm run test:db` | pgTAP tests for RLS, tenant isolation, content, assignments, learning and assessments (local DB; run after `supabase db reset`) |
+| `npm run test:db` | pgTAP tests for RLS, tenant isolation, content, assignments, learning, assessments, certificates and reports (local DB; run after `supabase db reset`) |
 | `npm run test:e2e` | Playwright end-to-end tests (needs local Supabase + `npm run build`) |
 | `npm run lint` / `npm run typecheck` | ESLint / TypeScript |
 | `npm run db:types` | Regenerate `src/types/database.ts` from the local schema |
@@ -97,7 +98,9 @@ migration.
 | `/org/*` | Organization Admin |
 | `/coordinator/*` | Department Coordinator |
 | `/learn/*` | Employee learning portal |
-| `/verify` | Public certificate verification (Phase 8) |
+| `/verify` | Public certificate verification (`/verify?ref=GRC-…`, linked from the certificate's QR code) |
+| `/api/certificates/[id]` | Certificate PDF (holder, their Org Admins and coordinators) |
+| `/api/reports/export`, `/api/certificates/export` | Excel/PDF exports of reports and the certificate register |
 
 ## Production Supabase configuration
 
@@ -109,8 +112,13 @@ The local settings live in `supabase/config.jsonc`. For a hosted project, mirror
 - **Auth → SMTP:** configure a real email provider (the built-in sender is heavily rate-limited).
 - **Storage:** the private `training-content` bucket (200 MB per file, allow-listed types) is created by migration. Set the
   project's global upload limit (Storage → Settings) to at least 200 MB; files over 50 MB need a paid Supabase plan.
+- **App URL:** set `NEXT_PUBLIC_APP_URL` to the public URL; it is printed on certificates and encoded in their QR codes.
 - Apply migrations with `supabase db push`. **Do not run `seed.sql` in production.** Create the first Super Admin by
   signing up normally and then running `update public.users set is_super_admin = true where email = '…';` in the SQL editor.
+
+## Fonts
+
+PDFs embed Noto Sans (`assets/fonts`), licensed under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).
 
 ## Content notice
 

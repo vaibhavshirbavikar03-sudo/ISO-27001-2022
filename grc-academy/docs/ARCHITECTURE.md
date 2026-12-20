@@ -17,7 +17,7 @@ Status: **Phase 6 complete (employee learning portal)**. Phases 7–9 pending ap
 | 7 | Framework content | Original, paraphrased **awareness** content written for the platform. Standards text (e.g. the ISO/IEC 27001 PDF in this repository) is **not** copied into training content; content references clause/control identifiers only. | **Yes – who reviews/approves seed content** |
 | 8 | Video | Org video uploads stored in private storage, max size configurable (default 200 MB); no transcoding in v1. | Yes |
 | 9 | PPT/Word | Served as secure downloads (signed URLs, short TTL). In-browser rendering of PDF only in v1. | No |
-| 10 | Reports | Excel via `exceljs`, PDF via `@react-pdf/renderer`, generated server-side. | No |
+| 10 | Reports | Excel via `write-excel-file`, PDF via `pdf-lib` (with embedded Noto Sans), generated server-side. Changed in Phase 8 (see §14). | No |
 
 ## 2. Application architecture
 
@@ -343,9 +343,9 @@ grc-academy/
 | Validation | zod 4 | 1 |
 | Testing | vitest, @testing-library/react, jsdom; Playwright (e2e) | 1 / 2 |
 | Auth + DB + Storage | @supabase/supabase-js, @supabase/ssr, Supabase CLI | 2 |
-| Charts | recharts | 6/8 |
-| PDF | @react-pdf/renderer | 8 |
-| Excel | exceljs | 8 |
+| Charts | recharts | 8 |
+| PDF | pdf-lib, @pdf-lib/fontkit, qrcode; Noto Sans fonts (SIL OFL, `assets/fonts`) | 8 |
+| Excel | write-excel-file | 8 |
 | Rate limiting | Postgres function (no extra service) | 2 |
 | File-type sniffing | file-type | 4 |
 
@@ -362,7 +362,7 @@ External accounts needed: **Supabase project** (URL, anon key, service-role key)
 | 5 | Assignments: targets, deadlines, pass %, retakes, cert toggle, status engine, reminders | **Done** |
 | 6 | Employee portal: dashboard, lesson viewer, progress rules, history | **Done** |
 | 7 | Assessment engine: question bank, types, randomisation, timed attempts, scoring, retakes | **Done** |
-| 8 | Certificates (PDF, verification), reports (Excel/PDF), management dashboards with charts | Pending |
+| 8 | Certificates (PDF, verification), reports (Excel/PDF), management dashboards with charts | **Done** |
 | 9 | Security testing (RLS, roles, uploads), performance, backups, production deploy | Pending |
 
 ## 8. Phase 2 implementation notes
@@ -694,3 +694,80 @@ All library mutations are written to the audit log (`framework*.*`, `training_mo
 - `e2e/api.spec.ts` — direct reads of the bank, options and attempt questions return nothing; forged attempts and question
   writes are refused.
 - `tests/assessments.test.ts` — question rules, settings, score and countdown formatting, availability states.
+
+## 14. Phase 8 implementation notes
+
+### Data model (migration `20261218000009_certificates_reports.sql`)
+- `certificates`: one per learner assignment (unique `user_assignment_id`), with a **snapshot** of what was certified —
+  holder name, organization, training title, framework name and version, module titles, best passing score and pass mark,
+  completion and issue dates — so later renames or edits never change an issued certificate. Status `valid` or `revoked`
+  (with time, revoker and reason; a check constraint keeps them consistent). Foreign keys cascade with the organization,
+  member and assignment, so deleting a tenant or member removes their certificates.
+- Certificate IDs have the form `GRC-YYYY-XXXXX-XXXXX`: 50 random bits from `gen_random_bytes` over a 32-character
+  alphabet without look-alike characters (no 0/O, 1/I/L). They are unguessable, not sequential.
+- View `report_training_rows` (security invoker, so the caller's RLS applies): one row per learner assignment with
+  department, framework, status, attempts, best score and certificate. Cancelled assignments and inactive members are left out.
+- New notification type `certificate_issued`.
+
+### Issuing (enforced in the database)
+- A trigger on `user_assignments` issues the certificate when the status becomes **Completed** and the assignment has
+  certificates enabled; turning certificates on later issues them for everyone already completed. Issuing is idempotent.
+  Existing completions were backfilled by the migration (without notifications).
+- Nobody can insert, edit or delete certificates directly: `anon` and `authenticated` have only `select`, and RLS limits that
+  to the holder, the Org Admins of the organization and coordinators of the holder's department. Super Admins do not see them.
+- `revoke_certificate(id, reason)`: Org Admins of the certificate's organization only; reason of 5–500 characters; cannot be
+  revoked twice. The server action also writes the `certificate.revoked` audit event.
+
+### Verification
+- `/verify` is public. It accepts the ID in any case, with or without dashes or spaces (the QR code on the PDF links to
+  `/verify?ref=…`). `verify_certificate` (callable by `anon`) returns only what confirms authenticity — holder, organization,
+  training, framework, dates and status — never email, score or other records. Lookups are rate-limited to 30 per 15 minutes
+  per IP, and malformed IDs are rejected before the database is queried.
+
+### Documents
+- **Certificate PDF** (`/api/certificates/[id]`): A4 landscape with holder, organization, training, framework and version,
+  completion date, score (when the training had an assessment), certificate ID, verification URL and QR code, and a
+  disclaimer that it confirms internal awareness training and is not a certification of conformity. Revoked certificates
+  download with a REVOKED watermark. The file is looked up through RLS, so other users get 404.
+- **Training report** (`/api/reports/export?format=xlsx|pdf`, Org Admin and coordinator): same filters and numbers as the
+  Reports page. Excel has Summary, Departments, Frameworks, Employees and Training detail sheets; PDF has the summary and
+  tables with repeated headers and page numbers. Limit 20,000 rows per export (413 beyond that: narrow the filters).
+- **Certificate register** (`/api/certificates/export?format=xlsx|pdf`, Org Admin): the filtered register.
+- Spreadsheet cells are typed values, never formulas, so names cannot inject formulas. Downloads are `no-store`.
+  Every report and register export writes a `report.exported` audit event.
+- Library change from the original plan: `exceljs` depends on `unzipper`, which has a high-severity advisory, so
+  `write-excel-file` is used; `@react-pdf/renderer` was replaced by `pdf-lib`, which is smaller and needs no React renderer on the
+  server. Noto Sans is embedded **in full** (about 280 KB per face) because fontkit's subsetting drops glyphs from this font.
+  The fonts are listed in `outputFileTracingIncludes` so serverless deployments ship them.
+
+### Pages
+
+| Path | Purpose |
+|---|---|
+| `/learn/certificates` | Employee: own certificates, PDF download, link to the verification page |
+| `/org/certificates` | Org Admin: certificate register with search, issue dates, framework and status filters, download, revoke with reason, Excel/PDF export |
+| `/org/reports`, `/coordinator/reports` | Reports with date (assigned), framework and department filters: key figures, status by department chart, completion by framework chart, department-, framework- and employee-wise tables, Excel/PDF export. Coordinators see only their departments |
+| `/org`, `/coordinator`, `/learn` | Dashboards gain a status chart, assessment performance figures and the learner's certificates |
+| `/verify` | Public certificate verification |
+
+Charts use one fixed status palette (Completed green, In Progress blue, Not Started grey, Overdue orange, Failed red) with a
+text legend and tooltips; every chart has a table with the same figures, so colour is never the only way to read it.
+
+### Known limitations
+- pdf-lib does not shape complex scripts: names in Latin, Greek and Cyrillic (with accents) print correctly; Devanagari,
+  Arabic and CJK names do not. A font with those scripts and a shaping engine would be needed.
+- The Reports page shows up to 300 employees (exports have everyone); the register page shows the newest 500.
+- A revoked certificate cannot be reinstated; the training would have to be reassigned and completed again.
+- Report dates filter by the assignment date; filtering by completion date is not offered.
+
+### Tests
+- `supabase/tests/07_certificates_reports.test.sql` — 39 assertions: issued on completion with the right format and snapshot,
+  idempotent, issued when certificates are enabled later, renames do not alter issued certificates, visibility by role and
+  tenant, no direct writes or forging, anonymous verification (normalisation, unknown, invalid input) without listing,
+  revocation rules, report scoping.
+- `e2e/certificates.spec.ts` — the employee is notified and downloads the PDF; another employee's certificate is 404;
+  public verification (valid, revoked, malformed, unknown); register search, status filters, revocation with a required
+  reason and audit; reports filters and Excel/PDF exports; coordinator scope; employees and coordinators refused where
+  they have no access; other tenants get 404; direct API reads, edits, forging and revocation refused.
+- `e2e/learning.spec.ts` — passing the sample assessment issues a certificate with the score.
+- `tests/reports.test.ts` — aggregates, filters, reference normalisation, file names, and PDF/Excel generation.

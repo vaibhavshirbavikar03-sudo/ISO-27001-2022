@@ -5,7 +5,11 @@ import { Card, CardHeader, EmptyState, PageHeader, ProgressBar, StatCard, Table,
 import { requireOrgRole } from "@/lib/auth/guards";
 import { formatNumber } from "@/lib/format";
 import { addCounts, departmentSummaries, frameworkSummaries, pendingOf, rateOf, type StatusCounts } from "@/lib/queries/assignments";
+import { StatusByGroupChart } from "@/components/charts/status-by-group-chart";
+import { reportRows } from "@/lib/queries/reports";
+import { byDepartment, summarize } from "@/lib/reports/aggregate";
 import { createClient } from "@/lib/supabase/server";
+import { formatScore } from "@/lib/validation/questions";
 
 export const metadata: Metadata = { title: "Organization dashboard" };
 
@@ -30,6 +34,15 @@ export default async function OrgAdminDashboard() {
     frameworkSummaries(ctx.organizationId),
     supabase.from("frameworks").select("id, name"),
   ]);
+  const [{ rows }, { data: attempts }, { count: certificates }] = await Promise.all([
+    reportRows(ctx.organizationId, {}),
+    supabase.from("assessment_attempts").select("passed").eq("organization_id", ctx.organizationId).neq("status", "in_progress").limit(20000),
+    supabase.from("certificates").select("id", { count: "exact", head: true }).eq("organization_id", ctx.organizationId).eq("status", "valid"),
+  ]);
+  const report = summarize(rows);
+  const deptChart = byDepartment(rows);
+  const submitted = attempts?.length ?? 0;
+  const passedAttempts = (attempts ?? []).filter((a) => a.passed).length;
   const totals = addCounts(deptStats.map((d) => d.counts));
   const rate = rateOf(totals);
   const byDept = new Map(deptStats.map((d) => [d.departmentId, d.counts]));
@@ -89,26 +102,26 @@ export default async function OrgAdminDashboard() {
               <THead>
                 <TR>
                   <TH>Department</TH>
-                  <TH className="text-right">Members</TH>
-                  <TH className="text-right">Overdue</TH>
-                  <TH className="text-right">Completion</TH>
+                  <TH className="px-3 text-right">Members</TH>
+                  <TH className="px-3 text-right">Overdue</TH>
+                  <TH className="px-3 text-right">Completion</TH>
                 </TR>
               </THead>
               <TBody>
                 {departments.map((d) => (
                   <TR key={d.id}>
-                    <TD className="font-medium text-ink">{d.name}</TD>
-                    <TD className="text-right tabular-nums">{d.organization_members[0]?.count ?? 0}</TD>
-                    <TD className="text-right tabular-nums">{byDept.get(d.id)?.overdue ?? 0}</TD>
-                    <TD className="text-right tabular-nums">{pct(byDept.get(d.id))}</TD>
+                    <TD className="whitespace-normal font-medium text-ink">{d.name}</TD>
+                    <TD className="px-3 text-right tabular-nums">{d.organization_members[0]?.count ?? 0}</TD>
+                    <TD className="px-3 text-right tabular-nums">{byDept.get(d.id)?.overdue ?? 0}</TD>
+                    <TD className="px-3 text-right tabular-nums">{pct(byDept.get(d.id))}</TD>
                   </TR>
                 ))}
                 {unassigned && (
                   <TR>
                     <TD className="text-muted">No department</TD>
-                    <TD className="text-right">—</TD>
-                    <TD className="text-right tabular-nums">{unassigned.overdue}</TD>
-                    <TD className="text-right tabular-nums">{pct(unassigned)}</TD>
+                    <TD className="px-3 text-right">—</TD>
+                    <TD className="px-3 text-right tabular-nums">{unassigned.overdue}</TD>
+                    <TD className="px-3 text-right tabular-nums">{pct(unassigned)}</TD>
                   </TR>
                 )}
               </TBody>
@@ -119,10 +132,48 @@ export default async function OrgAdminDashboard() {
         </Card>
       </div>
 
-      <Card className="mt-6">
-        <CardHeader title="Assessment performance" description="Average scores and pass rates." />
-        <EmptyState title="No assessment attempts yet" description="Results appear after employees complete assessments." />
-      </Card>
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <Card className="min-w-0">
+          <CardHeader
+            title="Training status by department"
+            action={<Link href="/org/reports" className="text-sm font-medium text-brand hover:underline">Reports</Link>}
+          />
+          <div className="px-5 py-4">
+            {deptChart.length ? (
+              <StatusByGroupChart groupLabel="Department" data={deptChart} />
+            ) : (
+              <p className="text-sm text-muted">No training assigned yet.</p>
+            )}
+            <p className="mt-2 text-xs text-muted">Figures by department are in the table above and in Reports.</p>
+          </div>
+        </Card>
+        <Card>
+          <CardHeader
+            title="Assessment performance"
+            description="Submitted attempts and best scores across all assessments."
+            action={<Link href="/org/results" className="text-sm font-medium text-brand hover:underline">Results</Link>}
+          />
+          {submitted ? (
+            <dl className="grid grid-cols-2 gap-px bg-border">
+              {[
+                ["Learners assessed", formatNumber(report.assessed)],
+                ["Average best score", formatScore(report.averageScore)],
+                ["Attempts submitted", formatNumber(submitted)],
+                ["Attempt pass rate", `${Math.round((passedAttempts / submitted) * 100)}%`],
+                ["Failed assessment", formatNumber(report.failed)],
+                ["Valid certificates", formatNumber(certificates ?? 0)],
+              ].map(([k, v]) => (
+                <div key={k} className="bg-white px-5 py-4">
+                  <dt className="text-sm text-muted">{k}</dt>
+                  <dd className="mt-1 text-xl font-semibold tabular-nums text-ink">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <EmptyState title="No assessment attempts yet" description="Results appear after employees complete assessments." />
+          )}
+        </Card>
+      </div>
     </>
   );
 }

@@ -43,3 +43,10 @@ export async function submitAttempt(page: Page) {
   await page.getByRole("button", { name: "Submit assessment" }).click();
   await page.waitForURL(/\/result$/);
 }
+
+/** Run a query against the LOCAL database and return the first column of the first row. */
+export function sqlValue(query: string): string {
+  const db = process.env.DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+  if (!/127\.0\.0\.1|localhost/.test(db)) throw new Error("E2E tests must run against a local database.");
+  return execSync(`psql "${db}" -X -q -tA -c "${query.replace(/"/g, '\\"')}"`).toString().trim().split("\n")[0] ?? "";
+}

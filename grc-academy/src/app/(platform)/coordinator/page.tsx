@@ -6,6 +6,9 @@ import { requireOrgRole } from "@/lib/auth/guards";
 import { formatNumber } from "@/lib/format";
 import { addCounts, assignmentsWithCounts, departmentSummaries, pendingOf, rateOf } from "@/lib/queries/assignments";
 import { coordinatedDepartments } from "@/lib/queries/coordinator";
+import { StatusByGroupChart } from "@/components/charts/status-by-group-chart";
+import { reportRows } from "@/lib/queries/reports";
+import { byAssignment } from "@/lib/reports/aggregate";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Department dashboard" };
@@ -27,7 +30,12 @@ export default async function CoordinatorDashboard() {
     employees = count ?? 0;
   }
   // RLS limits both to employees of the coordinated departments.
-  const [deptStats, assignments] = await Promise.all([departmentSummaries(ctx.organizationId), assignmentsWithCounts(ctx.organizationId)]);
+  const [deptStats, assignments, { rows }] = await Promise.all([
+    departmentSummaries(ctx.organizationId),
+    assignmentsWithCounts(ctx.organizationId),
+    reportRows(ctx.organizationId, {}),
+  ]);
+  const byTraining = byAssignment(rows);
   const totals = addCounts(deptStats.map((d) => d.counts));
   const rate = rateOf(totals);
 
@@ -87,6 +95,18 @@ export default async function CoordinatorDashboard() {
           <EmptyState title="No assigned training" description="Training progress appears here once your administrator assigns training to your department." />
         )}
       </Card>
+
+      {byTraining.length > 0 && (
+        <Card className="mt-6 min-w-0">
+          <CardHeader
+            title="Training status by assignment"
+            action={<Link href="/coordinator/reports" className="text-sm font-medium text-brand hover:underline">Reports</Link>}
+          />
+          <div className="px-5 py-4">
+            <StatusByGroupChart groupLabel="Assignment" data={byTraining} />
+          </div>
+        </Card>
+      )}
     </>
   );
 }

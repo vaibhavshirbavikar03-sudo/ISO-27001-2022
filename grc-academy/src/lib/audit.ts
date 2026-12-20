@@ -66,7 +66,9 @@ export type AuditAction =
   | "assessment_question.retired"
   | "training_module.quiz_updated"
   | "assessment.started"
-  | "assessment.submitted";
+  | "assessment.submitted"
+  | "certificate.revoked"
+  | "report.exported";
 
 export interface AuditEvent {
   action: AuditAction;

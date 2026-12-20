@@ -92,6 +92,13 @@ export type Database = {
             foreignKeyName: "assessment_attempts_user_assignment_id_fkey";
             columns: ["user_assignment_id"];
             isOneToOne: false;
+            referencedRelation: "report_training_rows";
+            referencedColumns: ["user_assignment_id"];
+          },
+          {
+            foreignKeyName: "assessment_attempts_user_assignment_id_fkey";
+            columns: ["user_assignment_id"];
+            isOneToOne: false;
             referencedRelation: "user_assignments";
             referencedColumns: ["id"];
           },
@@ -404,6 +411,143 @@ export type Database = {
           user_agent?: string | null;
         };
         Relationships: [];
+      };
+      certificates: {
+        Row: {
+          assignment_id: string;
+          certificate_no: string;
+          completed_at: string;
+          framework_name: string | null;
+          framework_version: string | null;
+          holder_name: string;
+          id: string;
+          issued_at: string;
+          member_id: string;
+          module_titles: string[];
+          organization_id: string;
+          organization_name: string;
+          pass_percentage: number | null;
+          revoke_reason: string | null;
+          revoked_at: string | null;
+          revoked_by: string | null;
+          score_percent: number | null;
+          status: Database["public"]["Enums"]["certificate_status"];
+          training_title: string;
+          user_assignment_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assignment_id: string;
+          certificate_no: string;
+          completed_at: string;
+          framework_name?: string | null;
+          framework_version?: string | null;
+          holder_name: string;
+          id?: string;
+          issued_at?: string;
+          member_id: string;
+          module_titles?: string[];
+          organization_id: string;
+          organization_name: string;
+          pass_percentage?: number | null;
+          revoke_reason?: string | null;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          score_percent?: number | null;
+          status?: Database["public"]["Enums"]["certificate_status"];
+          training_title: string;
+          user_assignment_id: string;
+          user_id: string;
+        };
+        Update: {
+          assignment_id?: string;
+          certificate_no?: string;
+          completed_at?: string;
+          framework_name?: string | null;
+          framework_version?: string | null;
+          holder_name?: string;
+          id?: string;
+          issued_at?: string;
+          member_id?: string;
+          module_titles?: string[];
+          organization_id?: string;
+          organization_name?: string;
+          pass_percentage?: number | null;
+          revoke_reason?: string | null;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          score_percent?: number | null;
+          status?: Database["public"]["Enums"]["certificate_status"];
+          training_title?: string;
+          user_assignment_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "certificates_assignment_id_fkey";
+            columns: ["assignment_id"];
+            isOneToOne: false;
+            referencedRelation: "assignment_summary";
+            referencedColumns: ["assignment_id"];
+          },
+          {
+            foreignKeyName: "certificates_assignment_id_fkey";
+            columns: ["assignment_id"];
+            isOneToOne: false;
+            referencedRelation: "training_assignments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "certificates_member_fkey";
+            columns: ["organization_id", "member_id"];
+            isOneToOne: false;
+            referencedRelation: "organization_members";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "certificates_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "certificates_revoked_by_fkey";
+            columns: ["revoked_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "certificates_user_assignment_id_fkey";
+            columns: ["user_assignment_id"];
+            isOneToOne: true;
+            referencedRelation: "assignment_progress";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "certificates_user_assignment_id_fkey";
+            columns: ["user_assignment_id"];
+            isOneToOne: true;
+            referencedRelation: "report_training_rows";
+            referencedColumns: ["user_assignment_id"];
+          },
+          {
+            foreignKeyName: "certificates_user_assignment_id_fkey";
+            columns: ["user_assignment_id"];
+            isOneToOne: true;
+            referencedRelation: "user_assignments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "certificates_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       content_reviews: {
         Row: {
@@ -1524,6 +1668,13 @@ export type Database = {
             foreignKeyName: "assessment_attempts_user_assignment_id_fkey";
             columns: ["user_assignment_id"];
             isOneToOne: false;
+            referencedRelation: "report_training_rows";
+            referencedColumns: ["user_assignment_id"];
+          },
+          {
+            foreignKeyName: "assessment_attempts_user_assignment_id_fkey";
+            columns: ["user_assignment_id"];
+            isOneToOne: false;
             referencedRelation: "user_assignments";
             referencedColumns: ["id"];
           },
@@ -1648,6 +1799,70 @@ export type Database = {
             columns: ["framework_id"];
             isOneToOne: false;
             referencedRelation: "frameworks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      report_training_rows: {
+        Row: {
+          assigned_on: string;
+          assignment_id: string;
+          assignment_title: string;
+          attempts: number;
+          best_score: number | null;
+          certificate_no: string | null;
+          certificate_status: Database["public"]["Enums"]["certificate_status"] | null;
+          completed_at: string | null;
+          department_id: string | null;
+          department_name: string | null;
+          due_on: string;
+          effective_status: string | null;
+          employee_code: string | null;
+          employee_email: string | null;
+          employee_name: string | null;
+          framework_id: string | null;
+          framework_name: string | null;
+          member_id: string;
+          organization_id: string;
+          started_at: string | null;
+          user_assignment_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "training_assignments_framework_id_fkey";
+            columns: ["framework_id"];
+            isOneToOne: false;
+            referencedRelation: "frameworks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "user_assignments_assignment_fkey";
+            columns: ["organization_id", "assignment_id"];
+            isOneToOne: false;
+            referencedRelation: "assignment_summary";
+            referencedColumns: ["organization_id", "assignment_id"];
+          },
+          {
+            foreignKeyName: "user_assignments_assignment_fkey";
+            columns: ["organization_id", "assignment_id"];
+            isOneToOne: false;
+            referencedRelation: "training_assignments";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "user_assignments_member_fkey";
+            columns: ["organization_id", "member_id"];
+            isOneToOne: false;
+            referencedRelation: "organization_members";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "user_assignments_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
             referencedColumns: ["id"];
           },
         ];
@@ -1784,6 +1999,7 @@ export type Database = {
         Args: { p_action: string; p_ai_attested?: boolean; p_question: string };
         Returns: Database["public"]["Enums"]["question_status"];
       };
+      revoke_certificate: { Args: { p_certificate: string; p_reason: string }; Returns: undefined };
       save_attempt_answer: {
         Args: { p_attempt: string; p_question: string; p_selected: string[] };
         Returns: undefined;
@@ -1830,12 +2046,28 @@ export type Database = {
       start_assessment: { Args: { p_assignment: string }; Returns: string };
       start_lesson: { Args: { p_lesson: string }; Returns: Json };
       submit_assessment: { Args: { p_attempt: string }; Returns: Json };
+      verify_certificate: {
+        Args: { p_reference: string };
+        Returns: {
+          certificate_no: string;
+          completed_at: string;
+          framework_name: string;
+          framework_version: string;
+          holder_name: string;
+          issued_at: string;
+          organization_name: string;
+          revoked_at: string;
+          status: Database["public"]["Enums"]["certificate_status"];
+          training_title: string;
+        }[];
+      };
     };
     Enums: {
       asset_kind: "pdf" | "presentation" | "document" | "video" | "image";
       assignment_state: "active" | "cancelled";
       assignment_target: "organization" | "departments" | "individuals";
       attempt_status: "in_progress" | "submitted" | "expired";
+      certificate_status: "valid" | "revoked";
       content_status: "draft" | "in_review" | "published" | "archived";
       member_role: "org_admin" | "coordinator" | "employee";
       member_status: "invited" | "active" | "inactive";
@@ -1846,7 +2078,8 @@ export type Database = {
         | "assignment_overdue"
         | "assignment_reminder"
         | "assignment_cancelled"
-        | "assessment_completed";
+        | "assessment_completed"
+        | "certificate_issued";
       organization_status: "pending" | "active" | "suspended";
       question_status: "draft" | "approved" | "retired";
       question_type: "single_choice" | "multi_select" | "true_false" | "scenario";
@@ -1971,6 +2204,7 @@ export const Constants = {
       assignment_state: ["active", "cancelled"],
       assignment_target: ["organization", "departments", "individuals"],
       attempt_status: ["in_progress", "submitted", "expired"],
+      certificate_status: ["valid", "revoked"],
       content_status: ["draft", "in_review", "published", "archived"],
       member_role: ["org_admin", "coordinator", "employee"],
       member_status: ["invited", "active", "inactive"],
@@ -1982,6 +2216,7 @@ export const Constants = {
         "assignment_reminder",
         "assignment_cancelled",
         "assessment_completed",
+        "certificate_issued",
       ],
       organization_status: ["pending", "active", "suspended"],
       question_status: ["draft", "approved", "retired"],

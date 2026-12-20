@@ -4,6 +4,7 @@ import { Award, BookOpen, CircleCheck } from "lucide-react";
 import { AssignmentCard } from "@/components/learning/assignment-card";
 import { buttonClasses, Card, CardBody, CardHeader, EmptyState, PageHeader, ProgressBar } from "@/components/ui";
 import { formatDate } from "@/lib/format";
+import { myCertificates } from "@/lib/queries/certificates";
 import { learnerOverview, pendingAssignments, requireLearner } from "@/lib/queries/learning";
 import { completionRate } from "@/lib/validation/assignments";
 
@@ -12,7 +13,8 @@ export const metadata: Metadata = { title: "My dashboard" };
 export default async function EmployeeDashboard() {
   const { profile, membership } = await requireLearner();
   const firstName = profile.fullName.split(/\s+/)[0] || "there";
-  const all = (await learnerOverview(profile.id)).filter((a) => a.assignmentStatus === "active");
+  const [overview, certificates] = await Promise.all([learnerOverview(profile.id), myCertificates(profile.id)]);
+  const all = overview.filter((a) => a.assignmentStatus === "active");
   const pending = pendingAssignments(all);
   const done = all.filter((a) => a.status === "completed");
   const rate = completionRate(done.length, all.length);
@@ -96,8 +98,34 @@ export default async function EmployeeDashboard() {
           )}
         </Card>
         <Card className="min-w-0">
-          <CardHeader title="My certificates" />
-          <EmptyState icon={<Award aria-hidden className="size-6" />} title="No certificates yet" description="Certificates are issued from a later release, after you pass a training assessment." />
+          <CardHeader
+            title="My certificates"
+            action={certificates.length ? <Link href="/learn/certificates" className="text-sm font-medium text-brand hover:underline">All certificates</Link> : undefined}
+          />
+          {certificates.length ? (
+            <ul className="divide-y divide-border">
+              {certificates.slice(0, 5).map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-3 text-sm">
+                  <span className="min-w-0">
+                    <span className="block font-medium text-ink">{c.trainingTitle}</span>
+                    <span className="block font-mono text-xs text-muted">
+                      {c.certificateNo}
+                      {c.status === "revoked" ? " · revoked" : ""}
+                    </span>
+                  </span>
+                  <a href={`/api/certificates/${c.id}`} className="shrink-0 text-sm font-medium text-brand hover:underline">
+                    Download
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState
+              icon={<Award aria-hidden className="size-6" />}
+              title="No certificates yet"
+              description="Completing training that offers a certificate (including passing its assessment) issues one here."
+            />
+          )}
         </Card>
       </div>
     </>

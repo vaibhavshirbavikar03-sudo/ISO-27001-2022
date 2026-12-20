@@ -65,6 +65,12 @@ test("an employee completes assigned training lesson by lesson and passes the as
   await page.goto("/learn/history");
   await expect(page.getByRole("row", { name: /Information security awareness/ }).getByText("Completed")).toBeVisible();
   await expect(page.getByText("(Sample) Sharing files safely")).toBeVisible();
+
+  // Passing completed the training, which issued a certificate with the score.
+  await page.goto("/learn/certificates");
+  const cert = page.getByRole("listitem").filter({ hasText: "(Sample) Information security awareness" });
+  await expect(cert.getByText(/^GRC-\d{4}-[2-9A-HJ-NP-Z]{5}-[2-9A-HJ-NP-Z]{5}$/)).toBeVisible();
+  await expect(cert.getByText("100%")).toBeVisible();
   await page.context().close();
 });
 

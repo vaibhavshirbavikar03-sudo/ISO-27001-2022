@@ -207,7 +207,7 @@ export function AssignmentForm({ frameworks, modules, departments, members, toda
             />
             <span className="text-sm">
               <span className="font-medium text-ink">Issue a certificate on completion</span>
-              <span className="block text-muted">Certificates are generated from Phase 8.</span>
+              <span className="block text-muted">Issued automatically when an employee completes the training, with an ID anyone can verify.</span>
             </span>
           </label>
         </CardBody>
