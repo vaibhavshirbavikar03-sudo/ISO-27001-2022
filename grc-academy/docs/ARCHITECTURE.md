@@ -361,7 +361,7 @@ External accounts needed: **Supabase project** (URL, anon key, service-role key)
 | 4 | Training content: lessons, objectives, uploads (private storage), custom org content, review workflow | **Done** |
 | 5 | Assignments: targets, deadlines, pass %, retakes, cert toggle, status engine, reminders | **Done** |
 | 6 | Employee portal: dashboard, lesson viewer, progress rules, history | **Done** |
-| 7 | Assessment engine: question bank, types, randomisation, timed attempts, scoring, retakes | Pending |
+| 7 | Assessment engine: question bank, types, randomisation, timed attempts, scoring, retakes | **Done** |
 | 8 | Certificates (PDF, verification), reports (Excel/PDF), management dashboards with charts | Pending |
 | 9 | Security testing (RLS, roles, uploads), performance, backups, production deploy | Pending |
 
@@ -596,8 +596,7 @@ All library mutations are written to the audit log (`framework*.*`, `training_mo
   as `policy.acknowledged`).
 - Status: the first opened lesson moves the assignment to **In Progress**; when every lesson of every module is complete and
   every policy acknowledged it becomes **Completed** (with `completed_at`). Overdue continues to be derived from the deadline;
-  completing late still records Completed. **Phase 7 will add "assessment passed" to the completion rule** and set Failed
-  Assessment.
+  completing late still records Completed. (Phase 7 added "assessment passed" to the completion rule — see section 13.)
 
 ### Learner area
 - `/learn` is open to Employees **and** to Coordinators and Org Admins who are assigned training (their sidebars gain
@@ -627,3 +626,71 @@ All library mutations are written to the audit log (`framework*.*`, `training_mo
 - `e2e/api.spec.ts` — forged progress rows and immediate completion via the API are refused.
 - `tests/learning.test.ts` — progress calculations, unlocking, policy rule, navigation links.
 
+
+## 13. Phase 7 implementation notes
+
+### Data model (migration `20261218000008_assessments.sql`)
+- `assessment_questions` (per module; `organization_id` copied from the module, so platform questions are `NULL` and custom
+  questions belong to one organization), `assessment_options` (text, `is_correct`, order) and `module_quiz_settings`
+  (questions drawn per attempt, 0–50, default 10).
+- `assessment_attempts`: one row per attempt with a snapshot of the pass mark, `expires_at`, and the result
+  (`total_questions`, `correct_count`, `score_percent`, `passed`). At most one attempt per learner and assignment is in progress.
+- `attempt_questions`: the questions drawn for an attempt, their shuffled option order and the learner's selections. No role
+  has any grant on this table; it is reached only through the functions below.
+- `training_assignments.time_limit_minutes` (5–180 or none), set on the assignment form and settings.
+- View `assessment_results` (security invoker): attempts, best score and passed per learner assignment.
+
+### Question bank and review
+- Super Admins manage questions on platform modules; Org Admins add custom questions **only to their own organization's
+  modules** (`/admin/content/[id]/questions`, `/org/content/[id]/questions`; overview at `/admin/questions`).
+- Types: multiple choice (one answer), multiple select (several answers, at least one wrong), true/false, scenario-based
+  (scenario text plus a one-answer question). The database checks the option rules for each type.
+- Questions start as **drafts** and appear in assessments only once **approved**. Approved questions cannot be edited;
+  retiring one removes it from new attempts while keeping past attempts intact. Questions flagged **AI-assisted** can be
+  approved only with the reviewer's explicit attestation (audited), in line with the content review rule.
+
+### Taking an assessment
+- The final assessment belongs to the **assignment** and draws from all its modules: for each module up to its configured
+  number of approved questions, chosen at random. Question order and answer options are shuffled per attempt (true/false
+  keeps True/False order).
+- It unlocks when every lesson (and policy acknowledgement) is done. `start_assessment` resumes an open attempt, enforces
+  the attempt limit and sets the timer from the assignment's time limit.
+- Answers are saved on each change (`save_attempt_answer`), so a reload or lost connection keeps them. When the timer
+  ends the page submits; if the learner has gone, `private.expire_attempts` (pg_cron every 10 minutes, and on every read)
+  scores the attempt with the saved answers after a 30-second grace period.
+- **No answer keys reach the browser before submission**: `get_attempt` returns questions and options only. After
+  submission, `get_attempt_result` shows which questions were right; the correct options and explanations are revealed only
+  once the learner has passed or has no attempts left.
+- Scoring is all-or-nothing per question (every chosen option correct and no correct option missed). Score = correct ÷ total;
+  pass when score ≥ the pass mark.
+- Status: passing completes the training; failing with attempts left keeps it In Progress (Retake is offered); using the last
+  attempt without passing sets **Failed Assessment**. An assignment with no approved questions in its modules completes on
+  lessons alone, as in Phase 6. The learner gets an "Assessment passed / not passed" notification.
+
+### Pages
+
+| Path | Purpose |
+|---|---|
+| `/learn/training/[id]` | Final assessment panel: questions, pass mark, time limit, attempts used, Take / Resume / Retake |
+| `/learn/attempts/[attemptId]` | Taking the assessment: autosave, countdown, answered count, submit with confirmation |
+| `/learn/attempts/[attemptId]/result` | Total, correct, incorrect, score, pass/fail, per-question review |
+| `/learn/assessments` | Assessments per assignment and full attempt history |
+| `/org/results` | Org Admin: all attempts with assignment and outcome filters, pass rate and average |
+| `/org/assignments/[id]`, `/coordinator/training/[id]` | Assignee tables gain best score and attempts |
+
+### Known limitations
+- Attempts are limited per assignment; an administrator cannot yet grant an extra attempt to one person (re-issue the
+  assignment or add them to a new one).
+- The timer is enforced by the server (answers after expiry plus 15 seconds are refused), but the countdown uses the
+  browser clock adjusted by the server time at page load.
+
+### Tests
+- `supabase/tests/06_assessments.test.sql` — 64 assertions: who may author and review, AI attestation, approved questions
+  frozen, type rules, no learner access to the bank or keys, lessons-before-assessment, random draw sizes, resume, attempt
+  limits, all-or-nothing scoring, pass/fail status changes, timer expiry, keys revealed only when allowed, tenant isolation.
+- `e2e/assessments.spec.ts` — question authoring with AI attestation and retirement; an employee fails (no keys in the page or
+  the result), retakes and passes; org results and filters; other tenants and other employees cannot open attempts.
+- `e2e/learning.spec.ts` — the sample training now completes only after passing its six-question assessment.
+- `e2e/api.spec.ts` — direct reads of the bank, options and attempt questions return nothing; forged attempts and question
+  writes are refused.
+- `tests/assessments.test.ts` — question rules, settings, score and countdown formatting, availability states.

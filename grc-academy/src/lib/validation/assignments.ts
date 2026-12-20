@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { timeLimitSchema } from "./questions";
 
 export const ASSIGNMENT_TARGETS = ["organization", "departments", "individuals"] as const;
 export type AssignmentTarget = (typeof ASSIGNMENT_TARGETS)[number];
@@ -83,6 +84,7 @@ const settings = {
   dueOn: isoDate("Deadline"),
   passPercentage,
   maxAttempts,
+  timeLimitMinutes: timeLimitSchema,
   certificateEnabled: checkbox,
 };
 
@@ -117,7 +119,7 @@ export const addTargetsSchema = z
 /** Read a FormData into the plain object the schemas expect (multi-value fields as arrays). */
 export function assignmentFormObject(formData: FormData): Record<string, unknown> {
   const obj: Record<string, unknown> = {};
-  for (const key of ["title", "description", "dueOn", "assignedOn", "passPercentage", "maxAttempts", "certificateEnabled", "frameworkId", "target"]) {
+  for (const key of ["title", "description", "dueOn", "assignedOn", "passPercentage", "maxAttempts", "timeLimitMinutes", "certificateEnabled", "frameworkId", "target"]) {
     const v = formData.get(key);
     if (typeof v === "string") obj[key] = v;
   }

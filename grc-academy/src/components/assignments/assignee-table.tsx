@@ -3,6 +3,7 @@ import { removeAssignee, sendReminders } from "@/actions/assignments";
 import { ConfirmActionButton } from "@/components/forms/confirm-action-button";
 import { EmptyState, Table, TBody, TD, TH, THead, TR, TrainingStatusBadge } from "@/components/ui";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { formatScore } from "@/lib/validation/questions";
 import { isTrainingStatus, TRAINING_STATUSES, TRAINING_STATUS_LABELS, type TrainingStatus } from "@/lib/validation/assignments";
 
 export interface AssigneeRow {
@@ -17,6 +18,8 @@ export interface AssigneeRow {
   email: string;
   memberStatus: string;
   department: string | null;
+  attempts?: number;
+  bestScore?: number | null;
 }
 
 /** Status filter links (server-rendered; no client state). */
@@ -63,6 +66,7 @@ export function AssigneeTable({
           <TH>Employee</TH>
           <TH>Department</TH>
           <TH>Status</TH>
+          <TH>Best score</TH>
           <TH>Started</TH>
           <TH>Completed</TH>
           <TH>Last reminder</TH>
@@ -88,6 +92,18 @@ export function AssigneeTable({
               <TD>{r.department ?? <span className="text-muted">Unassigned</span>}</TD>
               <TD>
                 <TrainingStatusBadge status={isTrainingStatus(r.effectiveStatus) ? r.effectiveStatus : "not_started"} />
+              </TD>
+              <TD className="tabular-nums">
+                {r.attempts ? (
+                  <>
+                    {formatScore(r.bestScore)}
+                    <span className="block text-xs text-muted">
+                      {r.attempts} attempt{r.attempts === 1 ? "" : "s"}
+                    </span>
+                  </>
+                ) : (
+                  "—"
+                )}
               </TD>
               <TD>{formatDate(r.startedAt)}</TD>
               <TD>{formatDate(r.completedAt)}</TD>

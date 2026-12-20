@@ -14,6 +14,7 @@ export interface AssignmentSettings {
   dueOn: string;
   passPercentage: number;
   maxAttempts: number;
+  timeLimitMinutes: number | null;
   certificateEnabled: boolean;
 }
 
@@ -26,10 +27,18 @@ export function AssignmentSettingsForm({ settings }: { settings: AssignmentSetti
       <input type="hidden" name="id" value={settings.id} />
       <TextField name="title" label="Title" state={state} defaultValue={settings.title} />
       <TextAreaField name="description" label="Instructions for employees" state={state} defaultValue={settings.description} rows={2} />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <TextField name="dueOn" type="date" label="Deadline" state={state} defaultValue={settings.dueOn} />
         <TextField name="passPercentage" type="number" label="Passing %" state={state} defaultValue={String(settings.passPercentage)} />
         <TextField name="maxAttempts" type="number" label="Attempts allowed" state={state} defaultValue={String(settings.maxAttempts)} />
+        <TextField
+          name="timeLimitMinutes"
+          type="number"
+          label="Time limit (minutes)"
+          state={state}
+          defaultValue={settings.timeLimitMinutes ? String(settings.timeLimitMinutes) : ""}
+          hint="Blank for none."
+        />
       </div>
       <p className="-mt-2 text-xs text-muted">Moving the deadline later re-sends due-soon and overdue notices.</p>
       <label className="flex items-center gap-3 text-sm">

@@ -16,7 +16,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture, ER diagram, s
 | 4 | Training content: lessons, document/video uploads to private storage, organization-specific modules and policies, review and publishing workflow | Done |
 | 5 | Training assignments: framework/module selection, all/department/individual targets, deadlines, pass % and attempts, certificate toggle, status tracking, reminders and in-app notifications | Done |
 | 6 | Employee learning portal: assigned training, in-order lesson viewer with server-measured reading time, policy acknowledgement, automatic status updates, training history | Done |
-| 7–9 | Assessments, certificates & reports, hardening & deploy | Planned |
+| 7 | Assessment engine: question bank with review, four question types, randomized questions and options, timed attempts, automatic scoring, pass/fail, retakes, attempt history and results | Done |
+| 8–9 | Certificates & reports, hardening & deploy | Planned |
 
 ## Local development
 
@@ -67,6 +68,12 @@ scenarios and key takeaways) for each of the 10 frameworks. The text is original
 assistance**, so every module is a **draft flagged "AI-assisted"**: organizations cannot see it until a Super Admin opens
 it in **Training Content**, reviews and edits it, confirms the human review and approves it.
 
+### Sample assessment questions
+
+`supabase/seed.sql` adds six approved **sample** questions (prefixed "(Sample)") for the two published sample modules, so the
+sample assignment ends with a six-question assessment in development. They are development data only and are not part of any
+migration.
+
 ## Scripts
 
 | Command | Purpose |
@@ -74,7 +81,7 @@ it in **Training Content**, reviews and edits it, confirms the human review and 
 | `npm run dev` | Development server |
 | `npm run build` / `npm start` | Production build / serve |
 | `npm test` | Unit and component tests (Vitest) |
-| `npm run test:db` | pgTAP tests for RLS, tenant isolation and framework library rules (local DB) |
+| `npm run test:db` | pgTAP tests for RLS, tenant isolation, content, assignments, learning and assessments (local DB; run after `supabase db reset`) |
 | `npm run test:e2e` | Playwright end-to-end tests (needs local Supabase + `npm run build`) |
 | `npm run lint` / `npm run typecheck` | ESLint / TypeScript |
 | `npm run db:types` | Regenerate `src/types/database.ts` from the local schema |

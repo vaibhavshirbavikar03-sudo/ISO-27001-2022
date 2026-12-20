@@ -37,6 +37,8 @@ function describeHistory(metadata: unknown): string {
   if (typeof m.due_on === "string" && !("assignees" in m)) parts.push(`deadline ${formatDate(m.due_on)}`);
   if (typeof m.pass_percentage === "number" && !("assignees" in m)) parts.push(`pass mark ${m.pass_percentage}%`);
   if (typeof m.max_attempts === "number" && !("assignees" in m)) parts.push(`${m.max_attempts} attempts`);
+  if (typeof m.time_limit_minutes === "number" && !("assignees" in m)) parts.push(`${m.time_limit_minutes}-minute limit`);
+  if (m.time_limit_minutes === "none") parts.push("no time limit");
   if (typeof m.certificate_enabled === "boolean" && !("assignees" in m)) parts.push(m.certificate_enabled ? "certificate on" : "certificate off");
   if (m.role === "coordinator") parts.push("by coordinator");
   return parts.join(", ");
@@ -52,7 +54,7 @@ export default async function AssignmentPage({ params, searchParams }: PageProps
   const supabase = await createClient();
   const { data: a } = await supabase
     .from("training_assignments")
-    .select("id, title, description, target_type, assigned_on, due_on, pass_percentage, max_attempts, certificate_enabled, status, cancelled_at, created_at, framework:frameworks(name)")
+    .select("id, title, description, target_type, assigned_on, due_on, pass_percentage, max_attempts, time_limit_minutes, certificate_enabled, status, cancelled_at, created_at, framework:frameworks(name)")
     .eq("id", id)
     .eq("organization_id", ctx.organizationId)
     .maybeSingle();
@@ -141,7 +143,15 @@ export default async function AssignmentPage({ params, searchParams }: PageProps
       </section>
 
       <Card className="mt-6 min-w-0">
-        <CardHeader title="Assignees" description="Overdue is shown automatically after the deadline for anyone who has not completed." />
+        <CardHeader
+          title="Assignees"
+          description="Overdue is shown automatically after the deadline for anyone who has not completed."
+          action={
+            <Link href={`/org/results?assignment=${a.id}`} className="text-sm font-medium text-brand hover:underline">
+              Assessment results
+            </Link>
+          }
+        />
         <StatusFilter basePath={`/org/assignments/${a.id}`} current={filter as never} counts={counts} />
         <AssigneeTable assignmentId={a.id} rows={shown} canRemind={isActive && released} canRemove={isActive} filtered={Boolean(filter)} />
       </Card>
@@ -180,6 +190,7 @@ export default async function AssignmentPage({ params, searchParams }: PageProps
                     dueOn: a.due_on,
                     passPercentage: a.pass_percentage,
                     maxAttempts: a.max_attempts,
+                    timeLimitMinutes: a.time_limit_minutes,
                     certificateEnabled: a.certificate_enabled,
                   }}
                 />
@@ -191,6 +202,8 @@ export default async function AssignmentPage({ params, searchParams }: PageProps
                   <dd>{a.pass_percentage}%</dd>
                   <dt className="text-muted">Attempts</dt>
                   <dd>{a.max_attempts}</dd>
+                  <dt className="text-muted">Time limit</dt>
+                  <dd>{a.time_limit_minutes ? `${a.time_limit_minutes} min` : "None"}</dd>
                   <dt className="text-muted">Certificate</dt>
                   <dd>{a.certificate_enabled ? "Yes" : "No"}</dd>
                 </dl>

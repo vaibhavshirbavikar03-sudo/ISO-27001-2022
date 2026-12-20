@@ -27,6 +27,8 @@ set local session_replication_role = replica;
 insert into public.training_lessons (id, module_id, organization_id, title, body, min_seconds, sort_order)
 values (:les1b, :mod1, null, 'Second lesson', '[{"type":"paragraph","text":"Second."}]', 0, 20);
 update public.training_modules set module_type = 'policy' where id = :mod_b;
+-- Phase 6 rules without an assessment (06_assessments covers the assessment requirement).
+update public.assessment_questions set status = 'retired';
 set local session_replication_role = origin;
 
 create function pg_temp.status(p_member uuid, p_assignment uuid) returns text language sql as $$

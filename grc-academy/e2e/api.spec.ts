@@ -1,30 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { SAMPLE_PASSWORD, SEED } from "./helpers";
+import { API, KEY, rest, tokenFor } from "./api-client";
+import { SEED } from "./helpers";
 
 /**
  * Direct calls to the Supabase REST API with a signed-in user's token — what an
  * attacker could do from the browser console. RLS must confine every result.
  */
-const API = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321";
-const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
-
-async function tokenFor(email: string) {
-  const res = await fetch(`${API}/auth/v1/token?grant_type=password`, {
-    method: "POST",
-    headers: { apikey: KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password: SAMPLE_PASSWORD }),
-  });
-  expect(res.ok).toBe(true);
-  return ((await res.json()) as { access_token: string }).access_token;
-}
-
-function rest(token: string | null, path: string, init: RequestInit = {}) {
-  return fetch(`${API}/rest/v1/${path}`, {
-    ...init,
-    headers: { apikey: KEY, ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json", Prefer: "return=representation", ...init.headers },
-  });
-}
-
 test.skip(!KEY, "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY not set");
 
 test("anonymous API callers read nothing", async () => {
@@ -219,4 +200,30 @@ test("learning progress: completion and time cannot be forged", async () => {
   // Another organization's lesson cannot be opened.
   const other = await rest(emp, "rpc/start_lesson", { method: "POST", body: JSON.stringify({ p_lesson: "d3000000-0000-4000-a000-000000000004" }) });
   expect(other.ok).toBe(false);
+});
+
+test("assessments: answer keys and question banks stay server-side, scores cannot be forged", async () => {
+  const emp = await tokenFor(SEED.northwindEmployee);
+  // Learners cannot read the bank or the options' correctness flags.
+  for (const table of ["assessment_questions", "assessment_options", "attempt_questions", "module_quiz_settings"]) {
+    const res = await rest(emp, `${table}?select=*`);
+    const body = await res.json();
+    expect(res.ok ? body : []).toEqual([]);
+  }
+  // No direct writes to attempts.
+  const forged = await rest(emp, "assessment_attempts", {
+    method: "POST",
+    body: JSON.stringify({ user_assignment_id: "00000000-0000-4000-a000-000000000000", passed: true, score_percent: 100 }),
+  });
+  expect(forged.ok).toBe(false);
+  // Question authoring is for content managers only.
+  const save = await rest(emp, "rpc/save_question", {
+    method: "POST",
+    body: JSON.stringify({ p_question: null, p_module: "d1000000-0000-4000-a000-000000000001", p_type: "true_false", p_scenario: null, p_prompt: "Forged question?", p_explanation: null, p_options: [{ text: "True", correct: true }, { text: "False", correct: false }], p_ai_assisted: false }),
+  });
+  expect(save.ok).toBe(false);
+  // The learner's own summary carries no question content.
+  const mine = await rest(emp, "rpc/my_assessments", { method: "POST", body: "{}" });
+  expect(mine.ok).toBe(true);
+  expect(JSON.stringify(await mine.json())).not.toMatch(/correct|prompt/);
 });

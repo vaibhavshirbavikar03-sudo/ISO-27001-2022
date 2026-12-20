@@ -46,3 +46,10 @@ body {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
 }
+
+@layer base {
+  /* Fieldsets default to min-width: min-content, which lets long lists push past narrow screens. */
+  fieldset {
+    min-width: 0;
+  }
+}

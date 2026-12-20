@@ -3,6 +3,221 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      assessment_attempts: {
+        Row: {
+          assignment_id: string;
+          attempt_no: number;
+          correct_count: number | null;
+          expires_at: string | null;
+          id: string;
+          member_id: string;
+          organization_id: string;
+          pass_percentage: number;
+          passed: boolean | null;
+          score_percent: number | null;
+          started_at: string;
+          status: Database["public"]["Enums"]["attempt_status"];
+          submitted_at: string | null;
+          total_questions: number;
+          user_assignment_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assignment_id: string;
+          attempt_no: number;
+          correct_count?: number | null;
+          expires_at?: string | null;
+          id?: string;
+          member_id: string;
+          organization_id: string;
+          pass_percentage: number;
+          passed?: boolean | null;
+          score_percent?: number | null;
+          started_at?: string;
+          status?: Database["public"]["Enums"]["attempt_status"];
+          submitted_at?: string | null;
+          total_questions?: number;
+          user_assignment_id: string;
+          user_id: string;
+        };
+        Update: {
+          assignment_id?: string;
+          attempt_no?: number;
+          correct_count?: number | null;
+          expires_at?: string | null;
+          id?: string;
+          member_id?: string;
+          organization_id?: string;
+          pass_percentage?: number;
+          passed?: boolean | null;
+          score_percent?: number | null;
+          started_at?: string;
+          status?: Database["public"]["Enums"]["attempt_status"];
+          submitted_at?: string | null;
+          total_questions?: number;
+          user_assignment_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assessment_attempts_assignment_id_fkey";
+            columns: ["assignment_id"];
+            isOneToOne: false;
+            referencedRelation: "assignment_summary";
+            referencedColumns: ["assignment_id"];
+          },
+          {
+            foreignKeyName: "assessment_attempts_assignment_id_fkey";
+            columns: ["assignment_id"];
+            isOneToOne: false;
+            referencedRelation: "training_assignments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "assessment_attempts_member_fkey";
+            columns: ["organization_id", "member_id"];
+            isOneToOne: false;
+            referencedRelation: "organization_members";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "assessment_attempts_user_assignment_id_fkey";
+            columns: ["user_assignment_id"];
+            isOneToOne: false;
+            referencedRelation: "assignment_progress";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "assessment_attempts_user_assignment_id_fkey";
+            columns: ["user_assignment_id"];
+            isOneToOne: false;
+            referencedRelation: "user_assignments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "assessment_attempts_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      assessment_options: {
+        Row: {
+          id: string;
+          is_correct: boolean;
+          question_id: string;
+          sort_order: number;
+          text: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          is_correct?: boolean;
+          question_id: string;
+          sort_order: number;
+          text: string;
+        };
+        Update: {
+          id?: string;
+          is_correct?: boolean;
+          question_id?: string;
+          sort_order?: number;
+          text?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assessment_options_question_id_fkey";
+            columns: ["question_id"];
+            isOneToOne: false;
+            referencedRelation: "assessment_questions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      assessment_questions: {
+        Row: {
+          ai_assisted: boolean;
+          approved_at: string | null;
+          approved_by: string | null;
+          created_at: string;
+          created_by: string | null;
+          explanation: string | null;
+          id: string;
+          module_id: string;
+          organization_id: string | null;
+          prompt: string;
+          scenario: string | null;
+          status: Database["public"]["Enums"]["question_status"];
+          type: Database["public"]["Enums"]["question_type"];
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          ai_assisted?: boolean;
+          approved_at?: string | null;
+          approved_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          explanation?: string | null;
+          id?: string;
+          module_id: string;
+          organization_id?: string | null;
+          prompt: string;
+          scenario?: string | null;
+          status?: Database["public"]["Enums"]["question_status"];
+          type: Database["public"]["Enums"]["question_type"];
+          updated_at?: string;
+        };
+        Update: {
+          ai_assisted?: boolean;
+          approved_at?: string | null;
+          approved_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          explanation?: string | null;
+          id?: string;
+          module_id?: string;
+          organization_id?: string | null;
+          prompt?: string;
+          scenario?: string | null;
+          status?: Database["public"]["Enums"]["question_status"];
+          type?: Database["public"]["Enums"]["question_type"];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assessment_questions_approved_by_fkey";
+            columns: ["approved_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "assessment_questions_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "assessment_questions_module_id_fkey";
+            columns: ["module_id"];
+            isOneToOne: false;
+            referencedRelation: "training_modules";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "assessment_questions_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       assignment_modules: {
         Row: {
           assignment_id: string;
@@ -101,6 +316,49 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "organization_members";
             referencedColumns: ["organization_id", "id"];
+          },
+        ];
+      };
+      attempt_questions: {
+        Row: {
+          attempt_id: string;
+          is_correct: boolean | null;
+          option_order: string[];
+          position: number;
+          question_id: string;
+          selected: string[];
+        };
+        ComputedFields: never;
+        Insert: {
+          attempt_id: string;
+          is_correct?: boolean | null;
+          option_order: string[];
+          position: number;
+          question_id: string;
+          selected?: string[];
+        };
+        Update: {
+          attempt_id?: string;
+          is_correct?: boolean | null;
+          option_order?: string[];
+          position?: number;
+          question_id?: string;
+          selected?: string[];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "attempt_questions_attempt_id_fkey";
+            columns: ["attempt_id"];
+            isOneToOne: false;
+            referencedRelation: "assessment_attempts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "attempt_questions_question_id_fkey";
+            columns: ["question_id"];
+            isOneToOne: false;
+            referencedRelation: "assessment_questions";
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -524,6 +782,43 @@ export type Database = {
           },
         ];
       };
+      module_quiz_settings: {
+        Row: {
+          module_id: string;
+          organization_id: string | null;
+          question_count: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          module_id: string;
+          organization_id?: string | null;
+          question_count?: number;
+          updated_at?: string;
+        };
+        Update: {
+          module_id?: string;
+          organization_id?: string | null;
+          question_count?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "module_quiz_settings_module_id_fkey";
+            columns: ["module_id"];
+            isOneToOne: true;
+            referencedRelation: "training_modules";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "module_quiz_settings_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       notifications: {
         Row: {
           body: string;
@@ -847,6 +1142,7 @@ export type Database = {
           pass_percentage: number;
           status: Database["public"]["Enums"]["assignment_state"];
           target_type: Database["public"]["Enums"]["assignment_target"];
+          time_limit_minutes: number | null;
           title: string;
           updated_at: string;
         };
@@ -867,6 +1163,7 @@ export type Database = {
           pass_percentage?: number;
           status?: Database["public"]["Enums"]["assignment_state"];
           target_type: Database["public"]["Enums"]["assignment_target"];
+          time_limit_minutes?: number | null;
           title: string;
           updated_at?: string;
         };
@@ -886,6 +1183,7 @@ export type Database = {
           pass_percentage?: number;
           status?: Database["public"]["Enums"]["assignment_state"];
           target_type?: Database["public"]["Enums"]["assignment_target"];
+          time_limit_minutes?: number | null;
           title?: string;
           updated_at?: string;
         };
@@ -1180,6 +1478,64 @@ export type Database = {
       };
     };
     Views: {
+      assessment_results: {
+        Row: {
+          assignment_id: string;
+          attempts: number;
+          best_score: number | null;
+          last_submitted_at: string | null;
+          member_id: string;
+          organization_id: string;
+          passed: boolean | null;
+          user_assignment_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "assessment_attempts_assignment_id_fkey";
+            columns: ["assignment_id"];
+            isOneToOne: false;
+            referencedRelation: "assignment_summary";
+            referencedColumns: ["assignment_id"];
+          },
+          {
+            foreignKeyName: "assessment_attempts_assignment_id_fkey";
+            columns: ["assignment_id"];
+            isOneToOne: false;
+            referencedRelation: "training_assignments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "assessment_attempts_member_fkey";
+            columns: ["organization_id", "member_id"];
+            isOneToOne: false;
+            referencedRelation: "organization_members";
+            referencedColumns: ["organization_id", "id"];
+          },
+          {
+            foreignKeyName: "assessment_attempts_user_assignment_id_fkey";
+            columns: ["user_assignment_id"];
+            isOneToOne: false;
+            referencedRelation: "assignment_progress";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "assessment_attempts_user_assignment_id_fkey";
+            columns: ["user_assignment_id"];
+            isOneToOne: false;
+            referencedRelation: "user_assignments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "assessment_attempts_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       assignment_progress: {
         Row: {
           assigned_on: string;
@@ -1365,13 +1721,33 @@ export type Database = {
         };
         Returns: string;
       };
+      delete_question: { Args: { p_question: string }; Returns: undefined };
       effective_training_status: {
         Args: { p_due_on: string; p_status: Database["public"]["Enums"]["training_status"] };
         Returns: string;
       };
+      get_attempt: { Args: { p_attempt: string }; Returns: Json };
+      get_attempt_result: { Args: { p_attempt: string }; Returns: Json };
       mark_notifications_read: { Args: { p_ids?: string[] }; Returns: number };
       move_training_lesson: { Args: { p_direction: string; p_lesson: string }; Returns: undefined };
       move_training_module: { Args: { p_direction: string; p_module: string }; Returns: undefined };
+      my_assessments: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          assignment_id: string;
+          attempts_used: number;
+          best_score: number;
+          has_assessment: boolean;
+          max_attempts: number;
+          open_attempt_id: string;
+          open_expires_at: string;
+          pass_percentage: number;
+          passed: boolean;
+          question_count: number;
+          time_limit_minutes: number;
+          user_assignment_id: string;
+        }[];
+      };
       rate_limit_hit: {
         Args: { p_key: string; p_max: number; p_window_seconds: number };
         Returns: boolean;
@@ -1404,10 +1780,32 @@ export type Database = {
         };
         Returns: Database["public"]["Enums"]["content_status"];
       };
+      review_question: {
+        Args: { p_action: string; p_ai_attested?: boolean; p_question: string };
+        Returns: Database["public"]["Enums"]["question_status"];
+      };
+      save_attempt_answer: {
+        Args: { p_attempt: string; p_question: string; p_selected: string[] };
+        Returns: undefined;
+      };
+      save_question: {
+        Args: {
+          p_ai_assisted?: boolean;
+          p_explanation: string;
+          p_module: string;
+          p_options: Json;
+          p_prompt: string;
+          p_question: string;
+          p_scenario: string;
+          p_type: Database["public"]["Enums"]["question_type"];
+        };
+        Returns: string;
+      };
       send_assignment_reminders: {
         Args: { p_assignment: string; p_member_ids?: string[] };
         Returns: number;
       };
+      set_module_quiz: { Args: { p_module: string; p_question_count: number }; Returns: undefined };
       set_organization_status: {
         Args: { p_org: string; p_status: Database["public"]["Enums"]["organization_status"] };
         Returns: {
@@ -1429,12 +1827,15 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      start_assessment: { Args: { p_assignment: string }; Returns: string };
       start_lesson: { Args: { p_lesson: string }; Returns: Json };
+      submit_assessment: { Args: { p_attempt: string }; Returns: Json };
     };
     Enums: {
       asset_kind: "pdf" | "presentation" | "document" | "video" | "image";
       assignment_state: "active" | "cancelled";
       assignment_target: "organization" | "departments" | "individuals";
+      attempt_status: "in_progress" | "submitted" | "expired";
       content_status: "draft" | "in_review" | "published" | "archived";
       member_role: "org_admin" | "coordinator" | "employee";
       member_status: "invited" | "active" | "inactive";
@@ -1444,8 +1845,11 @@ export type Database = {
         | "assignment_due_soon"
         | "assignment_overdue"
         | "assignment_reminder"
-        | "assignment_cancelled";
+        | "assignment_cancelled"
+        | "assessment_completed";
       organization_status: "pending" | "active" | "suspended";
+      question_status: "draft" | "approved" | "retired";
+      question_type: "single_choice" | "multi_select" | "true_false" | "scenario";
       review_action: "submitted" | "approved" | "changes_requested" | "archived" | "restored";
       training_status: "not_started" | "in_progress" | "completed" | "failed";
     };
@@ -1566,6 +1970,7 @@ export const Constants = {
       asset_kind: ["pdf", "presentation", "document", "video", "image"],
       assignment_state: ["active", "cancelled"],
       assignment_target: ["organization", "departments", "individuals"],
+      attempt_status: ["in_progress", "submitted", "expired"],
       content_status: ["draft", "in_review", "published", "archived"],
       member_role: ["org_admin", "coordinator", "employee"],
       member_status: ["invited", "active", "inactive"],
@@ -1576,8 +1981,11 @@ export const Constants = {
         "assignment_overdue",
         "assignment_reminder",
         "assignment_cancelled",
+        "assessment_completed",
       ],
       organization_status: ["pending", "active", "suspended"],
+      question_status: ["draft", "approved", "retired"],
+      question_type: ["single_choice", "multi_select", "true_false", "scenario"],
       review_action: ["submitted", "approved", "changes_requested", "archived", "restored"],
       training_status: ["not_started", "in_progress", "completed", "failed"],
     },

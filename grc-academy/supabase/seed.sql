@@ -135,3 +135,47 @@ insert into public.assignment_modules (assignment_id, organization_id, module_id
   ('d5000000-0000-4000-a000-000000000001', 'a0000000-0000-4000-a000-000000000000', 'd1000000-0000-4000-a000-000000000002', 20);
 select private.sync_assignment_members('d5000000-0000-4000-a000-000000000001');
 select private.dispatch_assignment_notifications('d5000000-0000-4000-a000-000000000001');
+
+-- -----------------------------------------------------------------------------
+-- Phase 7 sample questions (SAMPLE DATA — development only), approved, for the two
+-- published sample modules. Each module contributes all three to the assessment.
+-- -----------------------------------------------------------------------------
+insert into public.assessment_questions (id, module_id, organization_id, type, scenario, prompt, explanation, status, approved_at) values
+  ('e5000000-0000-4000-a000-000000000001', 'd1000000-0000-4000-a000-000000000001', null, 'single_choice', null,
+   '(Sample) Which property means information is available only to people authorised to see it?',
+   'Confidentiality is about keeping information away from people who should not see it.', 'approved', now()),
+  ('e5000000-0000-4000-a000-000000000002', 'd1000000-0000-4000-a000-000000000001', null, 'true_false', null,
+   '(Sample) Locking your screen when you leave your desk helps protect confidentiality.',
+   'A locked screen stops passers-by from reading or using your session.', 'approved', now()),
+  ('e5000000-0000-4000-a000-000000000003', 'd1000000-0000-4000-a000-000000000001', null, 'scenario',
+   '(Sample) A caller says they are from IT support and asks for your password to fix your account.',
+   '(Sample) What should you do?',
+   'Legitimate support staff never need your password. Report the call.', 'approved', now()),
+  ('e5000000-0000-4000-a000-000000000004', 'd1000000-0000-4000-a000-000000000002', null, 'multi_select', null,
+   '(Sample) Which of these are safe ways to share a work file? Select all that apply.',
+   'Use approved tools and share only with people who need the file.', 'approved', now()),
+  ('e5000000-0000-4000-a000-000000000005', 'd1000000-0000-4000-a000-000000000002', null, 'single_choice', null,
+   '(Sample) A stranger emails asking for a customer list. What is the best response?',
+   'Do not send it. Report the request through the agreed channel.', 'approved', now()),
+  ('e5000000-0000-4000-a000-000000000006', 'd1000000-0000-4000-a000-000000000002', null, 'true_false', null,
+   '(Sample) It is fine to forward confidential files to your personal email to work from home.',
+   'Personal accounts are outside the organization''s protection.', 'approved', now());
+
+insert into public.assessment_options (id, question_id, text, is_correct, sort_order) values
+  ('e6000000-0000-4000-a000-000000000011', 'e5000000-0000-4000-a000-000000000001', 'Confidentiality', true, 10),
+  ('e6000000-0000-4000-a000-000000000012', 'e5000000-0000-4000-a000-000000000001', 'Integrity', false, 20),
+  ('e6000000-0000-4000-a000-000000000013', 'e5000000-0000-4000-a000-000000000001', 'Availability', false, 30),
+  ('e6000000-0000-4000-a000-000000000021', 'e5000000-0000-4000-a000-000000000002', 'True', true, 10),
+  ('e6000000-0000-4000-a000-000000000022', 'e5000000-0000-4000-a000-000000000002', 'False', false, 20),
+  ('e6000000-0000-4000-a000-000000000031', 'e5000000-0000-4000-a000-000000000003', 'Refuse and report the call', true, 10),
+  ('e6000000-0000-4000-a000-000000000032', 'e5000000-0000-4000-a000-000000000003', 'Give the password if they know your name', false, 20),
+  ('e6000000-0000-4000-a000-000000000033', 'e5000000-0000-4000-a000-000000000003', 'Email the password instead', false, 30),
+  ('e6000000-0000-4000-a000-000000000041', 'e5000000-0000-4000-a000-000000000004', 'The approved file-sharing tool', true, 10),
+  ('e6000000-0000-4000-a000-000000000042', 'e5000000-0000-4000-a000-000000000004', 'A link restricted to named colleagues', true, 20),
+  ('e6000000-0000-4000-a000-000000000043', 'e5000000-0000-4000-a000-000000000004', 'A public link posted in a chat group', false, 30),
+  ('e6000000-0000-4000-a000-000000000044', 'e5000000-0000-4000-a000-000000000004', 'A personal USB drive', false, 40),
+  ('e6000000-0000-4000-a000-000000000051', 'e5000000-0000-4000-a000-000000000005', 'Do not send it and report the request', true, 10),
+  ('e6000000-0000-4000-a000-000000000052', 'e5000000-0000-4000-a000-000000000005', 'Send it if the email looks professional', false, 20),
+  ('e6000000-0000-4000-a000-000000000053', 'e5000000-0000-4000-a000-000000000005', 'Send only the first page', false, 30),
+  ('e6000000-0000-4000-a000-000000000061', 'e5000000-0000-4000-a000-000000000006', 'True', false, 10),
+  ('e6000000-0000-4000-a000-000000000062', 'e5000000-0000-4000-a000-000000000006', 'False', true, 20);

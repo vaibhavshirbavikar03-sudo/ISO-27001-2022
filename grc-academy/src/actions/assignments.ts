@@ -44,6 +44,10 @@ export async function createAssignment(_prev: ActionState, formData: FormData): 
     if (error?.code !== "23514") console.error("[assignments] create failed", error?.message);
     return errorState(dbMessage(error, "The assignment could not be created."), { values });
   }
+  if (d.timeLimitMinutes !== null) {
+    const { error: tlError } = await supabase.from("training_assignments").update({ time_limit_minutes: d.timeLimitMinutes }).eq("id", id);
+    if (tlError) console.error("[assignments] time limit failed", tlError.message);
+  }
 
   const { count } = await supabase.from("user_assignments").select("id", { count: "exact", head: true }).eq("assignment_id", id);
   await recordAudit({
@@ -61,6 +65,7 @@ export async function createAssignment(_prev: ActionState, formData: FormData): 
       due_on: d.dueOn,
       pass_percentage: d.passPercentage,
       max_attempts: d.maxAttempts,
+      time_limit_minutes: d.timeLimitMinutes,
       certificate_enabled: d.certificateEnabled,
     },
   });
@@ -80,7 +85,7 @@ export async function updateAssignmentSettings(_prev: ActionState, formData: For
   const supabase = await createClient();
   const { data: before } = await supabase
     .from("training_assignments")
-    .select("id, assigned_on, due_on, pass_percentage, max_attempts, certificate_enabled, status")
+    .select("id, assigned_on, due_on, pass_percentage, max_attempts, time_limit_minutes, certificate_enabled, status")
     .eq("id", id.data)
     .eq("organization_id", ctx.organizationId)
     .maybeSingle();
@@ -96,6 +101,7 @@ export async function updateAssignmentSettings(_prev: ActionState, formData: For
       due_on: d.dueOn,
       pass_percentage: d.passPercentage,
       max_attempts: d.maxAttempts,
+      time_limit_minutes: d.timeLimitMinutes,
       certificate_enabled: d.certificateEnabled,
     })
     .eq("id", id.data)
@@ -111,6 +117,7 @@ export async function updateAssignmentSettings(_prev: ActionState, formData: For
   if (before.due_on !== d.dueOn) changes.due_on = d.dueOn;
   if (before.pass_percentage !== d.passPercentage) changes.pass_percentage = d.passPercentage;
   if (before.max_attempts !== d.maxAttempts) changes.max_attempts = d.maxAttempts;
+  if (before.time_limit_minutes !== d.timeLimitMinutes) changes.time_limit_minutes = d.timeLimitMinutes ?? "none";
   if (before.certificate_enabled !== d.certificateEnabled) changes.certificate_enabled = d.certificateEnabled;
   await recordAudit({
     action: "assignment.updated",

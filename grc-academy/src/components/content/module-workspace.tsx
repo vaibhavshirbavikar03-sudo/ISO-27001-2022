@@ -67,6 +67,9 @@ export async function ModuleWorkspace({ scope, moduleId, created }: { scope: Con
             <Link href={`${base}/preview`} className={buttonClasses("secondary")}>
               Preview
             </Link>
+            <Link href={`${base}/questions`} className={buttonClasses("secondary")}>
+              Questions
+            </Link>
           </>
         }
       />

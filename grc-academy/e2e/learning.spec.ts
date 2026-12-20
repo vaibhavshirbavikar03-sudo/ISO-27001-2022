@@ -1,11 +1,11 @@
-import { execSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
+import { answerAll, sql, submitAttempt } from "./assessment-helpers";
 import { SEED, expectNotFound, loginAs } from "./helpers";
 import { resetRateLimits } from "./global-setup";
 
 /**
  * Learner portal end to end, as Rahul (Northwind, IT): take the sample
- * assignment's two modules lesson by lesson. The server-measured minimum time
+ * assignment's two modules lesson by lesson, then pass its final assessment. The server-measured minimum time
  * is shortened for this run (5 s and 0 s) and restored afterwards.
  */
 test.describe.configure({ mode: "serial" });
@@ -17,23 +17,17 @@ const LESSON1 = "d3000000-0000-4000-a000-000000000001";
 const LESSON2 = "d3000000-0000-4000-a000-000000000002";
 const RAHUL = "employee2@northwind.example.test";
 
-function sql(statement: string) {
-  const db = process.env.DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
-  if (!/127\.0\.0\.1|localhost/.test(db)) throw new Error("E2E tests must run against a local database.");
-  // replica mode: published lessons are otherwise frozen by a trigger.
-  execSync(`psql "${db}" -X -q -c "set session_replication_role = replica; ${statement}"`, { stdio: "inherit" });
-}
-
 test.beforeAll(() => {
   resetRateLimits();
-  sql(`update public.training_lessons set min_seconds = case id when '${LESSON1}' then 5 else 0 end where id in ('${LESSON1}', '${LESSON2}')`);
+  // replica mode: published lessons are otherwise frozen by a trigger.
+  sql(`update public.training_lessons set min_seconds = case id when '${LESSON1}' then 5 else 0 end where id in ('${LESSON1}', '${LESSON2}')`, true);
 });
 test.afterAll(() => {
-  sql(`update public.training_lessons set min_seconds = 30 where id in ('${LESSON1}', '${LESSON2}')`);
+  sql(`update public.training_lessons set min_seconds = 30 where id in ('${LESSON1}', '${LESSON2}')`, true);
 });
 
-test("an employee completes assigned training lesson by lesson", async ({ browser }) => {
-  test.setTimeout(60_000);
+test("an employee completes assigned training lesson by lesson and passes the assessment", async ({ browser }) => {
+  test.setTimeout(90_000);
   const page = await loginAs(browser, RAHUL);
   await expect(page.getByText("Up next: (Sample) Why information security matters")).toBeVisible();
   await page.getByRole("link", { name: "Continue learning" }).click();
@@ -56,6 +50,16 @@ test("an employee completes assigned training lesson by lesson", async ({ browse
   await page.getByRole("button", { name: "Complete lesson" }).click();
   await expect(page.getByText("Module complete. Well done.")).toBeVisible();
 
+  // Lessons done: the final assessment (six sample questions) is now the last step.
+  await page.goto(`/learn/training/${SAMPLE}`);
+  await expect(page.getByText(/You completed this training on/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Take assessment" }).click();
+  await page.waitForURL(/\/learn\/attempts\/[0-9a-f-]+$/);
+  await expect(page.getByRole("group")).toHaveCount(6);
+  await answerAll(page, true);
+  await submitAttempt(page);
+  await expect(page.getByText("Passed", { exact: true })).toBeVisible();
+
   await page.goto(`/learn/training/${SAMPLE}`);
   await expect(page.getByText(/You completed this training on/)).toBeVisible();
   await page.goto("/learn/history");
@@ -69,6 +73,7 @@ test("completion is visible to the org admin", async ({ browser }) => {
   await page.goto(`/org/assignments/${SAMPLE}`);
   const row = page.getByRole("row", { name: /Rahul Iyer/ });
   await expect(row.getByText("Completed")).toBeVisible();
+  await expect(row.getByText("100%")).toBeVisible();
   await page.context().close();
 });
 

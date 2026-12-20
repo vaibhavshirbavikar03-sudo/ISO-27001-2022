@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Lock } from "lucide-react";
-import { Alert, Badge, buttonClasses, Card, CardBody, PageHeader, ProgressBar, TrainingStatusBadge } from "@/components/ui";
+import { Alert, Badge, buttonClasses, Card, CardBody, CardHeader, PageHeader, ProgressBar, TrainingStatusBadge } from "@/components/ui";
+import { AssessmentPanel } from "@/components/assessments/assessment-panel";
 import { formatDate } from "@/lib/format";
+import { myAssessments } from "@/lib/queries/assessments";
 import { learnerOverview, requireLearner } from "@/lib/queries/learning";
 import { uuidSchema } from "@/lib/validation/organization";
 
@@ -13,8 +15,11 @@ export default async function LearnerAssignmentPage({ params }: PageProps<"/lear
   const { profile } = await requireLearner();
   const { id } = await params;
   if (!uuidSchema.safeParse(id).success) notFound();
-  const a = (await learnerOverview(profile.id)).find((x) => x.assignmentId === id);
+  const [all, assessments] = await Promise.all([learnerOverview(profile.id), myAssessments()]);
+  const a = all.find((x) => x.assignmentId === id);
   if (!a) notFound();
+  const assessment = assessments.get(a.assignmentId);
+  const hasAssessment = !!assessment?.hasAssessment;
   const active = a.assignmentStatus === "active";
 
   return (
@@ -49,8 +54,8 @@ export default async function LearnerAssignmentPage({ params }: PageProps<"/lear
             <span className="w-10 text-right text-sm tabular-nums text-muted">{a.percent}%</span>
           </div>
           <p className="text-xs text-muted">
-            Complete every lesson{a.modules.some((m) => m.progress.isPolicy) ? " and acknowledge each policy" : ""} to finish this training.
-            Assessments (pass mark {a.passPercentage}%) are added in a later release.
+            Complete every lesson{a.modules.some((m) => m.progress.isPolicy) ? " and acknowledge each policy" : ""}
+            {hasAssessment ? `, then pass the final assessment (pass mark ${a.passPercentage}%),` : ""} to finish this training.
           </p>
         </CardBody>
       </Card>
@@ -106,6 +111,15 @@ export default async function LearnerAssignmentPage({ params }: PageProps<"/lear
           );
         })}
       </ol>
+
+      {assessment && hasAssessment && (
+        <Card className="mt-6">
+          <CardHeader title="Final assessment" description="Covers every module in this training." />
+          <CardBody>
+            <AssessmentPanel assignment={a} assessment={assessment} />
+          </CardBody>
+        </Card>
+      )}
     </>
   );
 }

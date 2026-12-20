@@ -194,8 +194,9 @@ export function AssignmentForm({ frameworks, modules, departments, members, toda
         <CardBody className="grid gap-4 sm:grid-cols-2">
           <TextField name="assignedOn" type="date" label="Assignment date" state={state} defaultValue={today} hint="Employees are notified on this date." />
           <TextField name="dueOn" type="date" label="Completion deadline" state={state} defaultValue={defaultDue} />
-          <TextField name="passPercentage" type="number" label="Passing percentage" state={state} defaultValue="70" hint="Used by assessments (Phase 7)." />
+          <TextField name="passPercentage" type="number" label="Passing percentage" state={state} defaultValue="70" hint="Score needed to pass the final assessment." />
           <TextField name="maxAttempts" type="number" label="Assessment attempts allowed" state={state} defaultValue="3" hint="1 to 10." />
+          <TextField name="timeLimitMinutes" type="number" label="Assessment time limit (minutes)" state={state} defaultValue="" hint="5 to 180, or blank for none." />
           <label className="flex items-start gap-3 sm:col-span-2">
             <input
               type="checkbox"

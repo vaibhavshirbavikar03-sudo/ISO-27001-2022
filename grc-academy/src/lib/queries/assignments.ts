@@ -83,11 +83,15 @@ export async function assignmentAssignees(assignmentId: string) {
   if (error) throw new Error("Failed to load assignees");
   const rows = data ?? [];
   if (!rows.length) return [];
-  const { data: members } = await supabase
-    .from("organization_members")
-    .select("id, status, employee_code, user:users!organization_members_user_id_fkey(full_name, email), department:departments!organization_members_department_fkey(id, name)")
-    .in("id", rows.map((r) => r.member_id as string));
+  const [{ data: members }, { data: results }] = await Promise.all([
+    supabase
+      .from("organization_members")
+      .select("id, status, employee_code, user:users!organization_members_user_id_fkey(full_name, email), department:departments!organization_members_department_fkey(id, name)")
+      .in("id", rows.map((r) => r.member_id as string)),
+    supabase.from("assessment_results").select("user_assignment_id, attempts, best_score").eq("assignment_id", assignmentId).limit(5000),
+  ]);
   const byId = new Map((members ?? []).map((m) => [m.id, m]));
+  const scores = new Map((results ?? []).map((r) => [r.user_assignment_id, r]));
   return rows
     .map((r) => {
       const m = byId.get(r.member_id as string);
@@ -104,6 +108,8 @@ export async function assignmentAssignees(assignmentId: string) {
         memberStatus: m?.status ?? "inactive",
         department: m?.department?.name ?? null,
         departmentId: m?.department?.id ?? null,
+        attempts: scores.get(r.id as string)?.attempts ?? 0,
+        bestScore: scores.get(r.id as string)?.best_score ?? null,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
