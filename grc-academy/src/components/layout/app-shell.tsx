@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { X } from "lucide-react";
+import { Info, X } from "lucide-react";
 import type { Role } from "@/lib/roles";
 import { Sidebar } from "./sidebar";
 import { Topbar, type ShellUser } from "./topbar";
@@ -17,6 +17,7 @@ export function AppShell({
   user,
   viewerRole = role,
   unread = 0,
+  notice = null,
   children,
 }: {
   role: Role;
@@ -24,6 +25,8 @@ export function AppShell({
   viewerRole?: Role;
   user: ShellUser;
   unread?: number;
+  /** Platform-wide notice set by the Super Admin in Settings. */
+  notice?: string | null;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -56,6 +59,12 @@ export function AppShell({
 
       <div className="flex min-h-dvh min-w-0 flex-col lg:pl-64">
         <Topbar role={viewerRole} user={user} unread={unread} onOpenMenu={() => setOpenedAt(pathname)} />
+        {notice && (
+          <div role="status" aria-label="Platform notice" className="flex items-start gap-2 border-b border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-900 sm:px-6 lg:px-8">
+            <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <p className="min-w-0 break-words">{notice}</p>
+          </div>
+        )}
         <main id="main" className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </main>

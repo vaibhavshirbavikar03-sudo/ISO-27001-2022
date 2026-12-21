@@ -7,6 +7,7 @@ import { requireOrgRole } from "@/lib/auth/guards";
 import { formatDate } from "@/lib/format";
 import { certificateRegister } from "@/lib/queries/certificates";
 import { describeRegisterFilters, parseRegisterFilters, registerQuery } from "@/lib/reports/register";
+import { fetchRows } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 import { formatScore } from "@/lib/validation/questions";
 
@@ -21,7 +22,11 @@ export default async function CertificateRegisterPage({ searchParams }: PageProp
   const supabase = await createClient();
   const [certs, { data: names }] = await Promise.all([
     certificateRegister(ctx.organizationId, filters, PAGE_LIMIT + 1),
-    supabase.from("certificates").select("framework_name").eq("organization_id", ctx.organizationId).not("framework_name", "is", null).limit(2000),
+    fetchRows(
+      (from, to) =>
+        supabase.from("certificates").select("framework_name").eq("organization_id", ctx.organizationId).not("framework_name", "is", null).order("id").range(from, to),
+      50000,
+    ),
   ]);
   const frameworks = [...new Set((names ?? []).map((n) => n.framework_name!))].sort();
   const shown = certs.slice(0, PAGE_LIMIT);

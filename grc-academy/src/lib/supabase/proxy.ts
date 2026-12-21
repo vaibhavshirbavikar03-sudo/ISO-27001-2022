@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import type { Database } from "@/types/database";
+import { sessionCookieOptions } from "./cookies";
 
 /** Paths that require a signed-in user. Role checks happen server-side in layouts/actions. */
 export const PROTECTED_PREFIXES = ["/admin", "/org", "/coordinator", "/learn", "/account", "/start"];
@@ -22,6 +23,7 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
+      cookieOptions: sessionCookieOptions(),
       cookies: {
         getAll() {
           return request.cookies.getAll();

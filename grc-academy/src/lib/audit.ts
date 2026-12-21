@@ -68,7 +68,9 @@ export type AuditAction =
   | "assessment.started"
   | "assessment.submitted"
   | "certificate.revoked"
-  | "report.exported";
+  | "report.exported"
+  | "platform_settings.updated"
+  | "storage.abandoned_removed";
 
 export interface AuditEvent {
   action: AuditAction;

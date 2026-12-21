@@ -1,27 +1,29 @@
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 
-/**
- * Baseline security headers. A nonce-based Content-Security-Policy is added in
- * Phase 9 once all third-party origins (Supabase, storage) are known.
- */
-const securityHeaders = [
-  { key: "X-Frame-Options", value: "DENY" },
-  { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
-  ...(process.env.NODE_ENV === "production"
-    ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" }]
-    : []),
-];
+import { checkEnvironment } from "./src/lib/env-check";
+import { securityHeaders } from "./src/lib/security/headers";
+
+/** Security headers including the Content-Security-Policy (see src/lib/security/headers.ts). */
+const headers = securityHeaders({
+  supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+  appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "",
+  dev: process.env.NODE_ENV === "development",
+  production: process.env.NODE_ENV === "production",
+});
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Docker builds set NEXT_OUTPUT=standalone (see Dockerfile); Vercel and
+  // `next start` use the default output.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   // PDF routes read the embedded fonts from disk at runtime.
   outputFileTracingIncludes: {
     "/api/certificates/*": ["./assets/fonts/*.ttf"],
     "/api/reports/*": ["./assets/fonts/*.ttf"],
+    "/api/results/*": ["./assets/fonts/*.ttf"],
   },
   turbopack: {
     rules: {
@@ -32,8 +34,18 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [{ source: "/:path*", headers }];
   },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_BUILD) {
+    // Fail the build before a secret in a NEXT_PUBLIC_ variable is compiled into
+    // the browser bundle (server secrets are checked again at start-up).
+    const fatal = checkEnvironment(process.env, { scope: "build" }).filter((p) => p.fatal);
+    if (fatal.length) {
+      throw new Error(`Build refused, configuration is invalid:\n${fatal.map((p) => `  - ${p.variable} ${p.message}`).join("\n")}`);
+    }
+  }
+  return nextConfig;
+}

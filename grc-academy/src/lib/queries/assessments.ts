@@ -1,4 +1,5 @@
 import "server-only";
+import { fetchRows } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 import type { QuestionType } from "@/lib/validation/questions";
 
@@ -192,8 +193,10 @@ export interface OrgAttemptRow extends AttemptSummary {
 export async function orgAttempts(
   organizationId: string,
   filters: { assignmentId?: string; outcome?: "passed" | "failed" | "in_progress" },
+  limit = 500,
 ): Promise<OrgAttemptRow[]> {
   const supabase = await createClient();
+  const { data, error } = await fetchRows((from, to) => {
   let q = supabase
     .from("assessment_attempts")
     .select(
@@ -201,12 +204,14 @@ export async function orgAttempts(
     )
     .eq("assignment.organization_id", organizationId)
     .order("started_at", { ascending: false })
-    .limit(500);
+    .order("id")
+    .range(from, to);
   if (filters.assignmentId) q = q.eq("assignment_id", filters.assignmentId);
   if (filters.outcome === "passed") q = q.eq("passed", true);
   if (filters.outcome === "failed") q = q.eq("passed", false);
   if (filters.outcome === "in_progress") q = q.eq("status", "in_progress");
-  const { data, error } = await q;
+  return q;
+  }, limit);
   if (error) throw new Error("Failed to load assessment results");
   return (data ?? []).map((r) => ({
     ...toSummary(r),

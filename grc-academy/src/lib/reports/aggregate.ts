@@ -144,6 +144,23 @@ function round2(n: number): number {
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => !Number.isNaN(Date.parse(s)));
 const optionalId = z.union([z.literal("none"), z.uuid()]).optional().catch(undefined);
 
+/** Status filter: one status, or "pending" (not started or in progress). */
+export const REPORT_STATUS_FILTERS = {
+  pending: "Pending (not started or in progress)",
+  not_started: "Not started",
+  in_progress: "In progress",
+  overdue: "Overdue",
+  completed: "Completed",
+  failed: "Failed assessment",
+} as const;
+export type ReportStatusFilter = keyof typeof REPORT_STATUS_FILTERS;
+const statusFilter = z.enum(Object.keys(REPORT_STATUS_FILTERS) as [ReportStatusFilter, ...ReportStatusFilter[]]).optional().catch(undefined);
+
+/** The statuses a status filter selects. */
+export function statusesFor(f: ReportStatusFilter): TrainingStatus[] {
+  return f === "pending" ? ["not_started", "in_progress"] : [f];
+}
+
 /** Report filters from search params. Invalid values are dropped, not errors. */
 export const reportFiltersSchema = z
   .object({
@@ -151,20 +168,45 @@ export const reportFiltersSchema = z
     to: isoDate.optional().catch(undefined),
     framework: optionalId,
     department: optionalId,
+    status: statusFilter,
   })
   .transform((f) => (f.from && f.to && f.from > f.to ? { ...f, from: f.to, to: f.from } : f));
 export type ReportFilters = z.infer<typeof reportFiltersSchema>;
 
 export function parseReportFilters(params: Record<string, string | string[] | undefined>): ReportFilters {
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
-  return reportFiltersSchema.parse({ from: one(params.from), to: one(params.to), framework: one(params.framework), department: one(params.department) });
+  return reportFiltersSchema.parse({
+    from: one(params.from),
+    to: one(params.to),
+    framework: one(params.framework),
+    department: one(params.department),
+    status: one(params.status),
+  });
 }
 
 /** The same filters as a query string, for export links. */
 export function filtersQuery(f: ReportFilters): string {
   const p = new URLSearchParams();
-  for (const k of ["from", "to", "framework", "department"] as const) if (f[k]) p.set(k, f[k]!);
+  for (const k of ["from", "to", "framework", "department", "status"] as const) if (f[k]) p.set(k, f[k]!);
   return p.toString();
+}
+
+/** Title for exports: the pending and overdue reports are the status-filtered training report. */
+export function reportTitle(f: ReportFilters): string {
+  switch (f.status) {
+    case "pending":
+    case "not_started":
+    case "in_progress":
+      return "Pending training report";
+    case "overdue":
+      return "Overdue training report";
+    case "completed":
+      return "Completed training report";
+    case "failed":
+      return "Failed assessment report";
+    default:
+      return "Training completion report";
+  }
 }
 
 export function describeFilters(f: ReportFilters, names: { framework?: string; department?: string }): string {
@@ -172,5 +214,6 @@ export function describeFilters(f: ReportFilters, names: { framework?: string; d
   if (f.from || f.to) parts.push(`Assigned ${f.from ?? "any date"} to ${f.to ?? "today"}`);
   if (f.framework) parts.push(`Framework: ${f.framework === "none" ? ORG_SPECIFIC : (names.framework ?? "selected")}`);
   if (f.department) parts.push(`Department: ${f.department === "none" ? NO_DEPARTMENT : (names.department ?? "selected")}`);
+  if (f.status) parts.push(`Status: ${REPORT_STATUS_FILTERS[f.status]}`);
   return parts.length ? parts.join(" · ") : "All training";
 }

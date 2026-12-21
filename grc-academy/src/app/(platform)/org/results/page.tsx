@@ -1,25 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge, Card, EmptyState, PageHeader, StatCard, Table, TBody, TD, TH, THead, TR } from "@/components/ui";
+import { ExportLinks } from "@/components/reports/export-links";
 import { requireOrgRole } from "@/lib/auth/guards";
-import { formatDateTime, stringParam } from "@/lib/format";
+import { parseResultsFilters, RESULT_OUTCOMES, resultsQuery, type ResultOutcome } from "@/lib/reports/results";
+import { formatDateTime } from "@/lib/format";
 import { orgAttempts } from "@/lib/queries/assessments";
 import { createClient } from "@/lib/supabase/server";
-import { uuidSchema } from "@/lib/validation/organization";
 import { formatScore } from "@/lib/validation/questions";
 
 export const metadata: Metadata = { title: "Assessment results" };
 
-const OUTCOMES = { passed: "Passed", failed: "Failed", in_progress: "In progress" } as const;
-type Outcome = keyof typeof OUTCOMES;
+const OUTCOMES = RESULT_OUTCOMES;
+type Outcome = ResultOutcome;
 
 export default async function OrgResultsPage({ searchParams }: PageProps<"/org/results">) {
   const ctx = await requireOrgRole(["org_admin"]);
   const sp = await searchParams;
-  const assignmentParam = stringParam(sp.assignment);
-  const assignmentId = uuidSchema.safeParse(assignmentParam).success ? assignmentParam : "";
-  const outcomeParam = stringParam(sp.outcome);
-  const outcome = (outcomeParam in OUTCOMES ? outcomeParam : "") as Outcome | "";
+  const filters = parseResultsFilters(sp);
+  const assignmentId = filters.assignment ?? "";
+  const outcome: Outcome | "" = filters.outcome ?? "";
 
   const supabase = await createClient();
   const [{ data: assignments }, rows] = await Promise.all([
@@ -32,7 +32,11 @@ export default async function OrgResultsPage({ searchParams }: PageProps<"/org/r
 
   return (
     <>
-      <PageHeader title="Assessment results" description="Every assessment attempt in your organization, newest first." />
+      <PageHeader
+        title="Assessment results"
+        description="Every assessment attempt in your organization, newest first."
+        actions={<ExportLinks base="/api/results/export" query={resultsQuery(filters)} />}
+      />
       <form className="mb-4 flex flex-wrap items-end gap-3" method="get">
         <label className="text-sm">
           <span className="mb-1 block font-medium text-slate-700">Assignment</span>

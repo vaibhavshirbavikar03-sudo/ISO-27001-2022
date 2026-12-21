@@ -1,4 +1,5 @@
 import "server-only";
+import { fetchRows } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 
 const COLUMNS =
@@ -76,7 +77,8 @@ export interface RegisterFilters {
 /** The organization's certificate register (RLS: org admin or coordinator scope). */
 export async function certificateRegister(organizationId: string, f: RegisterFilters, limit = 5000): Promise<Certificate[]> {
   const supabase = await createClient();
-  let q = supabase.from("certificates").select(COLUMNS).eq("organization_id", organizationId).order("issued_at", { ascending: false }).limit(limit);
+  const { data, error } = await fetchRows((from, to) => {
+  let q = supabase.from("certificates").select(COLUMNS).eq("organization_id", organizationId).order("issued_at", { ascending: false }).order("id").range(from, to);
   if (f.from) q = q.gte("issued_at", `${f.from}T00:00:00Z`);
   if (f.to) q = q.lte("issued_at", `${f.to}T23:59:59.999Z`);
   if (f.framework) q = q.eq("framework_name", f.framework);
@@ -86,7 +88,8 @@ export async function certificateRegister(organizationId: string, f: RegisterFil
     const term = f.q.replace(/[^\p{L}\p{N} .'-]/gu, "").trim().slice(0, 80);
     if (term) q = q.or(`holder_name.ilike.%${term}%,certificate_no.ilike.%${term}%`);
   }
-  const { data, error } = await q;
+  return q;
+  }, limit);
   if (error) throw new Error("Failed to load certificates");
   return (data ?? []).map(toCertificate);
 }

@@ -26,6 +26,8 @@ export interface AssignmentFormProps {
   members: PickerMember[];
   today: string;
   defaultDue: string;
+  defaultPassPercentage?: number;
+  defaultMaxAttempts?: number;
   initialFramework?: string;
 }
 
@@ -37,7 +39,7 @@ function FieldError({ id, error }: { id: string; error?: string }) {
   ) : null;
 }
 
-export function AssignmentForm({ frameworks, modules, departments, members, today, defaultDue, initialFramework = "" }: AssignmentFormProps) {
+export function AssignmentForm({ frameworks, modules, departments, members, today, defaultDue, initialFramework = "", defaultPassPercentage = 70, defaultMaxAttempts = 3 }: AssignmentFormProps) {
   const [state, action] = useActionState(createAssignment, initialActionState);
   const [frameworkId, setFrameworkId] = useState(initialFramework);
   const [moduleIds, setModuleIds] = useState<string[]>([]);
@@ -194,8 +196,8 @@ export function AssignmentForm({ frameworks, modules, departments, members, toda
         <CardBody className="grid gap-4 sm:grid-cols-2">
           <TextField name="assignedOn" type="date" label="Assignment date" state={state} defaultValue={today} hint="Employees are notified on this date." />
           <TextField name="dueOn" type="date" label="Completion deadline" state={state} defaultValue={defaultDue} />
-          <TextField name="passPercentage" type="number" label="Passing percentage" state={state} defaultValue="70" hint="Score needed to pass the final assessment." />
-          <TextField name="maxAttempts" type="number" label="Assessment attempts allowed" state={state} defaultValue="3" hint="1 to 10." />
+          <TextField name="passPercentage" type="number" label="Passing percentage" state={state} defaultValue={String(defaultPassPercentage)} hint="Score needed to pass the final assessment." />
+          <TextField name="maxAttempts" type="number" label="Assessment attempts allowed" state={state} defaultValue={String(defaultMaxAttempts)} hint="1 to 10." />
           <TextField name="timeLimitMinutes" type="number" label="Assessment time limit (minutes)" state={state} defaultValue="" hint="5 to 180, or blank for none." />
           <label className="flex items-start gap-3 sm:col-span-2">
             <input

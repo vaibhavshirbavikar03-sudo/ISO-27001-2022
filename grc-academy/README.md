@@ -4,7 +4,9 @@ Multi-tenant SaaS platform for Governance, Risk and Compliance (GRC) awareness t
 organizations register, manage employees and departments, assign framework-based training,
 run assessments, issue verifiable certificates and report on completion.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture, ER diagram, security design and the phase plan.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture, ER diagram, security design and the phase plan,
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for production deployment and [docs/OPERATIONS.md](docs/OPERATIONS.md) for
+monitoring, backups, restore and maintenance.
 
 ## Status
 
@@ -18,7 +20,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture, ER diagram, s
 | 6 | Employee learning portal: assigned training, in-order lesson viewer with server-measured reading time, policy acknowledgement, automatic status updates, training history | Done |
 | 7 | Assessment engine: question bank with review, four question types, randomized questions and options, timed attempts, automatic scoring, pass/fail, retakes, attempt history and results | Done |
 | 8 | Certificates with unique IDs, QR codes and public verification; revocation; certificate register; employee-, department- and framework-wise reports with date and framework filters; dashboards with charts; Excel and PDF exports | Done |
-| 9 | Security testing, hardening and deployment | Planned |
+| 9 | Security testing and hardening (headers/CSP, cookies, RLS and role matrices, uploads, input validation, CSRF), Super Admin settings, backup/restore test, performance test and tuning, production configuration (env checks, health endpoint, Docker image, CI, deployment and operations runbooks) | Done |
 
 ## Local development
 
@@ -84,6 +86,9 @@ migration.
 | `npm test` | Unit and component tests (Vitest) |
 | `npm run test:db` | pgTAP tests for RLS, tenant isolation, content, assignments, learning, assessments, certificates and reports (local DB; run after `supabase db reset`) |
 | `npm run test:e2e` | Playwright end-to-end tests (needs local Supabase + `npm run build`) |
+| `npm run test:backup` | Backup and recovery test: dump, restore into a new database, compare, run the pgTAP suite on the copy (local; after `db:reset`) |
+| `npm run db:backup` | Logical backup of the database at `DB_URL` (pg_dump custom format + checksum) |
+| `npm run perf:seed` / `perf:queries` / `perf:measure` / `perf:cleanup` | Performance test with a 3,000-employee sample organization (local only) |
 | `npm run lint` / `npm run typecheck` | ESLint / TypeScript |
 | `npm run db:types` | Regenerate `src/types/database.ts` from the local schema |
 
@@ -100,11 +105,14 @@ migration.
 | `/learn/*` | Employee learning portal |
 | `/verify` | Public certificate verification (`/verify?ref=GRC-…`, linked from the certificate's QR code) |
 | `/api/certificates/[id]` | Certificate PDF (holder, their Org Admins and coordinators) |
-| `/api/reports/export`, `/api/certificates/export` | Excel/PDF exports of reports and the certificate register |
+| `/api/reports/export`, `/api/certificates/export`, `/api/results/export` | Excel/PDF exports of reports, the certificate register and assessment results |
+| `/admin/settings` | Super Admin application settings and storage maintenance |
+| `/api/health` | Health check for load balancers and uptime monitors |
+| `/api/cron/cleanup-uploads` | Scheduled removal of abandoned uploads (enabled by `CRON_SECRET`) |
 
 ## Production Supabase configuration
 
-The local settings live in `supabase/config.jsonc`. For a hosted project, mirror them in the dashboard:
+Full instructions: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). In short, the local settings live in `supabase/config.jsonc`; for a hosted project, mirror them in the dashboard:
 
 - **Auth → URL configuration:** Site URL = your app URL; add `https://<app>/**` to redirect URLs.
 - **Auth → Email:** enable *Confirm email*; minimum password length 12, require lower/upper/digits.
@@ -113,8 +121,9 @@ The local settings live in `supabase/config.jsonc`. For a hosted project, mirror
 - **Storage:** the private `training-content` bucket (200 MB per file, allow-listed types) is created by migration. Set the
   project's global upload limit (Storage → Settings) to at least 200 MB; files over 50 MB need a paid Supabase plan.
 - **App URL:** set `NEXT_PUBLIC_APP_URL` to the public URL; it is printed on certificates and encoded in their QR codes.
-- Apply migrations with `supabase db push`. **Do not run `seed.sql` in production.** Create the first Super Admin by
-  signing up normally and then running `update public.users set is_super_admin = true where email = '…';` in the SQL editor.
+- Apply migrations with `supabase db push`. **Do not run `seed.sql` or `scripts/perf/*` in production.** Create the first
+  Super Admin with Authentication → Users → *Add user*, then run `update public.users set is_super_admin = true where email = '…';`
+  in the SQL editor (self-service registration always creates an organization).
 
 ## Fonts
 

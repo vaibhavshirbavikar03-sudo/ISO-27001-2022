@@ -164,6 +164,22 @@ test("reports filter by department and export the same scope", async ({ browser 
   const pdf = await page.request.get((await page.getByRole("link", { name: "Export PDF" }).getAttribute("href"))!);
   expect(pdf.headers()["content-type"]).toBe("application/pdf");
   expect((await page.request.get("/api/reports/export?format=csv")).status()).toBe(400);
+
+  // Pending and overdue reports are the status-filtered report.
+  await page.goto("/org/reports");
+  await page.getByRole("combobox", { name: "Status" }).selectOption("pending");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/status=pending/);
+  await expect(page.getByText(/Status: Pending/)).toBeVisible();
+  const pendingPdf = await page.request.get((await page.getByRole("link", { name: "Export PDF" }).getAttribute("href"))!);
+  expect(pendingPdf.headers()["content-disposition"]).toContain("pending-training-report-");
+
+  // Assessment results export.
+  await page.goto("/org/results?outcome=passed");
+  const results = await page.request.get((await page.getByRole("link", { name: "Export Excel" }).getAttribute("href"))!);
+  expect(results.status()).toBe(200);
+  expect(results.headers()["content-type"]).toBe(XLSX);
+  expect(results.headers()["content-disposition"]).toContain("assessment-results-");
   await page.context().close();
 });
 
@@ -177,6 +193,7 @@ test("coordinators see only their departments; employees cannot open reports", a
   expect(xlsx.headers()["content-type"]).toBe(XLSX);
   // The register and its export are for org admins only.
   expect((await page.request.get("/api/certificates/export?format=xlsx", { maxRedirects: 0 })).status()).toBe(307);
+  expect((await page.request.get("/api/results/export?format=xlsx", { maxRedirects: 0 })).status()).toBe(307);
   await page.goto("/org/certificates");
   await expect(page).not.toHaveURL(/\/org\/certificates/);
   await page.context().close();

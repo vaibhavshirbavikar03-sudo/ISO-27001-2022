@@ -10,7 +10,7 @@ Status: **Phase 6 complete (employee learning portal)**. Phases 7–9 pending ap
 |---|-------|----------------------|---------------------|
 | 1 | Tenancy model | Single database, shared schema, every tenant-owned row carries `organization_id`; isolation enforced by PostgreSQL RLS **and** server-side checks. | No |
 | 2 | Auth provider | Supabase Auth (email + password, password reset, email verification). SSO deferred (Phase 10+). | No |
-| 3 | Hosting | Vercel (Next.js) + Supabase (Postgres, Auth, Storage) in a single region. | **Yes – region (e.g. Mumbai `ap-south-1` for DPDP data residency)** |
+| 3 | Hosting | Vercel (Next.js) + Supabase (Postgres, Auth, Storage) in a single region; a Docker image (standalone output) is provided for container platforms. See `docs/DEPLOYMENT.md`. | **Yes – region (e.g. Mumbai `ap-south-1` for DPDP data residency)** |
 | 4 | Org onboarding | Self-service registration creates an organization in `pending` status and its first Org Admin; Super Admin activates it. Users of a pending org can sign in but see only an "awaiting approval" screen. | Yes |
 | 5 | One user, many orgs? | Data model supports it (`organization_members`), UI initially assumes one active organization per user (consultant/multi-org switching later). | Yes |
 | 6 | Employee accounts | Org Admin adds employees → invitation email (Supabase invite) → employee sets password. Bulk CSV import in Phase 2. | No |
@@ -363,7 +363,7 @@ External accounts needed: **Supabase project** (URL, anon key, service-role key)
 | 6 | Employee portal: dashboard, lesson viewer, progress rules, history | **Done** |
 | 7 | Assessment engine: question bank, types, randomisation, timed attempts, scoring, retakes | **Done** |
 | 8 | Certificates (PDF, verification), reports (Excel/PDF), management dashboards with charts | **Done** |
-| 9 | Security testing (RLS, roles, uploads), performance, backups, production deploy | Pending |
+| 9 | Security testing (RLS, roles, uploads), performance, backups, production configuration and deployment artifacts | **Done** (cloud accounts and deployment are the operator's; see §15) |
 
 ## 8. Phase 2 implementation notes
 
@@ -491,7 +491,7 @@ All library mutations are written to the audit log (`framework*.*`, `training_mo
 - Knowledge-check questions, custom quiz questions and final assessments → Phase 7 (question bank).
 - Assigning custom content to employees/departments → Phase 5. Employee lesson viewer and progress → Phase 6.
 - Policy acknowledgement by employees → Phase 6.
-- Cleanup job for abandoned uploads (objects uploaded but never finalized) and malware scanning → Phase 9.
+- Cleanup job for abandoned uploads (objects uploaded but never finalized) → done in Phase 9. Malware scanning → open (§15).
 - Revising published content without unpublishing it (versioned revisions) → future enhancement.
 
 ### Tests
@@ -562,7 +562,7 @@ All library mutations are written to the audit log (`framework*.*`, `training_mo
 ### Deferred to later phases
 - Lesson viewer and status changes to in progress / completed → Phase 6; failed assessment, use of pass % and attempts → Phase 7;
   certificates → Phase 8. Assessment-completion and certificate notifications are added with those phases.
-- Email delivery of notifications (needs an email provider) → Phase 9 or on request.
+- Email delivery of notifications (needs an email provider) → open; see §15.
 - Members who join a targeted department after creation are added with "Add people" (not automatically), so that the
   assignee list only changes through a recorded action.
 
@@ -613,7 +613,8 @@ All library mutations are written to the audit log (`framework*.*`, `training_mo
 
 ### Known limitations
 - If a module is archived or its framework version unpublished while assigned, learners can no longer open it and the
-  assignment cannot complete; administrators should cancel or re-issue the assignment. (A guard is planned with Phase 9.)
+  assignment cannot complete. **Resolved in Phase 9:** the database refuses to archive or unpublish a module, framework version or
+  framework while an active assignment that uses it has unfinished learners (§15).
 - Time is measured per heartbeat, so a learner who keeps the page visible without reading still accrues time; the minimum is a
   floor, not proof of attention. Knowledge checks arrive with assessments in Phase 7.
 
@@ -771,3 +772,111 @@ text legend and tooltips; every chart has a table with the same figures, so colo
   they have no access; other tenants get 404; direct API reads, edits, forging and revocation refused.
 - `e2e/learning.spec.ts` — passing the sample assessment issues a certificate with the score.
 - `tests/reports.test.ts` — aggregates, filters, reference normalisation, file names, and PDF/Excel generation.
+
+## 15. Phase 9 implementation notes
+
+### Security hardening
+- **Headers** (`src/lib/security/headers.ts`, applied to every route in `next.config.ts`): Content-Security-Policy
+  (`default-src 'self'`, Supabase origin only for images/media/API, `object-src 'none'`, `frame-ancestors 'none'`,
+  `form-action 'self'`, `upgrade-insecure-requests` on https), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`,
+  `Permissions-Policy`, `Cross-Origin-Opener-Policy`, and HSTS in production over https. `script-src` keeps `'unsafe-inline'`
+  because per-request nonces are incompatible with Partial Prerendering; every page is checked for CSP violations in e2e.
+- **Session cookies** are `HttpOnly`, `SameSite=Lax` and `Secure` on https (`src/lib/supabase/cookies.ts`). The browser
+  Supabase client is used only for signed-token uploads, so scripts never need the session.
+- **Configuration checks** (`src/lib/env-check.ts`):
+  - at build time, a secret in any `NEXT_PUBLIC_` variable fails the build;
+  - at start-up, a production server with missing or wrong keys, or a non-https URL, serves no requests and logs why.
+
+### Super Admin settings (migration `20261221000010_platform_settings.sql`)
+`platform_settings` is a single-row table, written only by `update_platform_settings()` (Super Admin; checked in the
+database). It holds:
+- self-service registration open or closed (enforced in `register_organization`);
+- the support email;
+- assignment defaults (passing %, attempts, days to complete);
+- a platform notice.
+
+Anonymous callers can read only `registration_open` and `support_email`. Every change is audited with the changed fields. The settings page also hosts storage maintenance.
+
+### Reports completed
+Reports gain a status filter (pending, not started, in progress, overdue, completed, failed). It yields the required
+*Pending training* and *Overdue training* reports, titled accordingly in exports. Assessment results gain Excel/PDF
+export (`/api/results/export`, Org Admin, audited).
+
+### Performance (migration `20261221000011_rls_performance.sql`)
+Tested with 3,000 employees and 18,012 learner assignments (`scripts/perf`). The results are in `docs/OPERATIONS.md`. Findings and fixes:
+- SELECT policies called `has_org_role(organization_id, …)` / `can_view_user(id)` per row. They now test membership in sets
+  computed once per statement (`private.admin_org_ids()`, `private.visible_user_ids()`), with identical rules; pgTAP checks
+  the equivalence. The full-organization report query fell from 3.2 s to 0.13 s.
+- `effective_training_status()` is no longer pinned to a `search_path`, so Postgres inlines it. It is a non-definer SQL
+  expression over its arguments. The department summary fell from 0.5 s to 0.04 s.
+- **Correctness fix:** PostgREST returns at most `max_rows` (1000) rows per request, so reports, exports, the dashboard,
+  the member picker and the assignee list were silently truncated above 1,000 rows. Reads now go through
+  `fetchRows()` (`src/lib/supabase/paginate.ts`): 1000-row pages with a total order; after a full first page, four pages are read at a time. Long `.in()` lists are chunked.
+- The Org Admin dashboard reads database aggregates (`department_training_summary`, the new security-invoker view
+  `assessment_score_summary`, and exact counts) instead of every row.
+- PDF generation: `widthOfTextAtSize` ran a full layout per call. Widths are now summed from cached glyph advances, and string
+  encodings are cached per font. Ligatures are off, so the two measures agree exactly. An 18k-row report went from about 60 s to 10 s.
+
+### Content guard (migration `20261221000012_content_guards.sql`)
+A trigger on `training_modules`, `framework_versions` and `frameworks` refuses a change away from `published` while an
+active assignment that uses the content still has learners who have not started or finished. The message is shown in the UI. Cancel the assignment, or wait for the learners to finish, first. Super Admins have no override in the application; an emergency withdrawal is a database operation.
+
+### Abandoned uploads (migration `20261221000013_storage_cleanup.sql`)
+`public.abandoned_uploads()` (service role only) lists bucket objects older than 24 hours that no `training_assets` row
+references. `src/lib/services/storage-cleanup.ts` removes them through the Storage API, and the removal is audited. It runs:
+- from Settings, by a Super Admin;
+- daily from `/api/cron/cleanup-uploads` when `CRON_SECRET` is set (Vercel Cron via `vercel.json`, or any scheduler). Without the secret the endpoint returns 404.
+
+### Backup and recovery
+- `scripts/backup-db.sh` (`npm run db:backup`) takes a pg_dump with a checksum.
+- `scripts/backup-restore-test.sh` (`npm run test:backup`) restores into an empty database. It compares every table's row
+  count, RLS flags, policies, functions and a content checksum, then runs the whole pgTAP suite on the restored copy.
+- The restore runbook is in `docs/OPERATIONS.md`.
+
+### Production configuration and deployment artifacts
+- `/api/health` is unauthenticated and minimal (`status`, `database`, `responseMs`). It is excluded from the session proxy and never cached.
+- The `Dockerfile` builds the standalone output on node 22-alpine. It runs as a non-root user and has a `HEALTHCHECK`. Public values are build arguments; the secret is runtime-only. `.dockerignore` keeps `.env*` out.
+- `.github/workflows/grc-academy-ci.yml` runs lint, types, unit tests, pgTAP, the backup/restore test, the build, a secret-in-bundle check and e2e against a disposable local Supabase.
+- `docs/DEPLOYMENT.md` covers:
+  - the Supabase project, migrations, Auth/SMTP and storage settings;
+  - Vercel or container deployment;
+  - creating the first Super Admin;
+  - post-deployment checks.
+- `docs/OPERATIONS.md` covers monitoring, backups, the restore runbook, key rotation, tenant data requests, capacity and incident handling.
+
+### Tests
+- `supabase/tests/08_security.test.sql` (32 assertions) checks the whole catalogue:
+  - RLS on every table, and a policy on every readable table;
+  - views are security-invoker;
+  - anonymous users hold no table privileges except two settings columns;
+  - no TRUNCATE/REFERENCES/TRIGGER grants, and an allow-list of updatable tables;
+  - definer functions pin `search_path`, and anonymous users may call only the verifier and the status helper;
+  - every table and view with an `organization_id` is invisible across tenants, and an employee sees only their own learner rows;
+  - settings behaviour.
+- `supabase/tests/09_performance_guards.test.sql` (24) checks:
+  - the set-based policies match the previous rules for every role;
+  - suspended organizations lose access;
+  - the new view is tenant-scoped;
+  - the content guard (refused while unfinished; allowed once finished or cancelled; unassigned content unaffected);
+  - `abandoned_uploads()` selection and privileges.
+- `e2e/security.spec.ts` (16) covers:
+  - headers and CSP, with no CSP violations;
+  - cookie flags, and that a forged cookie is refused;
+  - the sign-in rate limit and password-reset non-enumeration;
+  - the role matrix for all four roles (pages and export endpoints);
+  - markup refused and hostile lesson blocks dropped;
+  - reflected and injection strings;
+  - CSRF (a cross-origin server-action replay is refused);
+  - upload type rejection, non-leaking errors and the health endpoint.
+- `e2e/settings.spec.ts` (5) covers validation, saving, closed registration, the notice, assignment defaults, refusals for non-admins and anonymous users, and storage clean-up. `e2e/content-guard.spec.ts` (1) covers the archive refusal shown in the UI. `e2e/certificates.spec.ts` gains the status-filtered and results exports.
+- `tests/paginate.test.ts` covers paging, truncation, chunking and exact PDF text measurement. `tests/env-check.test.ts` covers the configuration checks.
+
+### Open items (need a decision or an account)
+- **Cloud deployment** needs the operator's Supabase and Vercel (or container platform) accounts, a region choice and an SMTP provider.
+- **Malware scanning** of uploads needs a scanning service (for example ClamAV in a container, or a cloud scanning API).
+  Uploads are already restricted by an allow-list, size limits, MIME and magic-byte checks, private storage and signed download URLs.
+- **Email delivery of in-app notifications** (assignment, due-date, certificate) needs an email provider. Auth emails already
+  go through Supabase SMTP.
+- The CSP allows inline scripts (a Partial Prerendering constraint, above).
+- Complex-script names in PDFs (Devanagari, Arabic, CJK) are not shaped (Phase 8 limitation).
+

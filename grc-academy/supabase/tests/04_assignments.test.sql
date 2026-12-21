@@ -24,7 +24,16 @@ select no_plan();
 \set m_emp_b '''b0000000-0000-4000-a000-0000000000a3'''
 
 select id as draft_module from public.training_modules where status = 'draft' and organization_id is null limit 1 \gset
-select is((select count(*)::int from cron.job where jobname = 'grc-assignment-notifications'), 1, 'hourly notification job is scheduled');
+-- pg_cron exists only in the server's cron database; a restored copy elsewhere (backup test) skips this check.
+create function pg_temp.cron_jobs(p_name text) returns int language plpgsql as $$
+declare n int;
+begin
+  execute 'select count(*)::int from cron.job where jobname = $1' into n using p_name;
+  return n;
+end;
+$$;
+select case when to_regclass('cron.job') is null then skip('pg_cron is not installed in this database', 1)
+            else is(pg_temp.cron_jobs('grc-assignment-notifications'), 1, 'hourly notification job is scheduled') end;
 
 -- Remove the seeded sample assignment so counts below are deterministic.
 delete from public.training_assignments;

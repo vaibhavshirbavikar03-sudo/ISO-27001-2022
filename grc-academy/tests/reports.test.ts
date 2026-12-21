@@ -11,12 +11,15 @@ import {
   NO_DEPARTMENT,
   ORG_SPECIFIC,
   parseReportFilters,
+  reportTitle,
+  statusesFor,
   statusSeries,
   summarize,
   type ReportRow,
 } from "@/lib/reports/aggregate";
 import { describeRegisterFilters, parseRegisterFilters, registerQuery } from "@/lib/reports/register";
 import { exportFileName } from "@/lib/reports/response";
+import { describeResultsFilters, parseResultsFilters, resultsQuery } from "@/lib/reports/results";
 import { normaliseReference } from "@/lib/queries/verify";
 import { CERTIFICATE_DISCLAIMER, verificationUrl } from "@/lib/pdf/certificate-text";
 import { certificatePdf } from "@/lib/pdf/certificate";
@@ -119,7 +122,7 @@ describe("report aggregates", () => {
 describe("report filters", () => {
   it("accepts valid dates and ids", () => {
     const f = parseReportFilters({ from: "2026-01-01", to: "2026-06-30", framework: UUID, department: "none" });
-    expect(f).toEqual({ from: "2026-01-01", to: "2026-06-30", framework: UUID, department: "none" });
+    expect(f).toEqual({ from: "2026-01-01", to: "2026-06-30", framework: UUID, department: "none", status: undefined });
     expect(filtersQuery(f)).toBe(`from=2026-01-01&to=2026-06-30&framework=${UUID}&department=none`);
   });
 
@@ -129,8 +132,10 @@ describe("report filters", () => {
       to: undefined,
       framework: undefined,
       department: undefined,
+      status: undefined,
     });
     expect(filtersQuery(parseReportFilters({}))).toBe("");
+    expect(parseReportFilters({ status: "deleted" }).status).toBeUndefined();
   });
 
   it("swaps a reversed date range", () => {
@@ -142,6 +147,35 @@ describe("report filters", () => {
     expect(describeFilters(parseReportFilters({ from: "2026-01-01", framework: "none", department: UUID }), { department: "Operations" })).toBe(
       `Assigned 2026-01-01 to today · Framework: ${ORG_SPECIFIC} · Department: Operations`,
     );
+  });
+});
+
+describe("status-filtered reports", () => {
+  it("maps pending to not started and in progress", () => {
+    expect(statusesFor("pending")).toEqual(["not_started", "in_progress"]);
+    expect(statusesFor("overdue")).toEqual(["overdue"]);
+  });
+
+  it("names the pending, overdue and overall reports", () => {
+    expect(reportTitle(parseReportFilters({ status: "pending" }))).toBe("Pending training report");
+    expect(reportTitle(parseReportFilters({ status: "overdue" }))).toBe("Overdue training report");
+    expect(reportTitle(parseReportFilters({}))).toBe("Training completion report");
+  });
+
+  it("carries the status into export links and descriptions", () => {
+    const f = parseReportFilters({ status: "overdue" });
+    expect(filtersQuery(f)).toBe("status=overdue");
+    expect(describeFilters(f, {})).toBe("Status: Overdue");
+  });
+});
+
+describe("assessment results filters", () => {
+  it("parses, drops invalid values and describes", () => {
+    expect(parseResultsFilters({ assignment: UUID, outcome: "failed" })).toEqual({ assignment: UUID, outcome: "failed" });
+    expect(parseResultsFilters({ assignment: "1 or 1=1", outcome: "maybe" })).toEqual({ assignment: undefined, outcome: undefined });
+    expect(resultsQuery({ assignment: UUID, outcome: "passed" })).toBe(`assignment=${UUID}&outcome=passed`);
+    expect(describeResultsFilters({ outcome: "in_progress" })).toBe("Outcome: In progress");
+    expect(describeResultsFilters({})).toBe("All attempts");
   });
 });
 

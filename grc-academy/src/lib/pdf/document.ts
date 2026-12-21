@@ -34,13 +34,39 @@ export interface Fonts {
   bold: PDFFont;
 }
 
+/**
+ * pdf-lib lays out every string it draws (about 0.2 ms per call). Report cells
+ * repeat a great deal (dates, statuses, titles, names), so reuse the encoding of
+ * a string already drawn with this font. The first call still registers the
+ * glyphs, so the embedded font and the output are unchanged.
+ */
+function memoizeEncoding(font: PDFFont): PDFFont {
+  const encode = font.encodeText.bind(font);
+  const cache = new Map<string, ReturnType<PDFFont["encodeText"]>>();
+  font.encodeText = (text: string) => {
+    let encoded = cache.get(text);
+    if (!encoded) {
+      encoded = encode(text);
+      if (cache.size < 100_000) cache.set(text, encoded);
+    }
+    return encoded;
+  };
+  return font;
+}
+
 export async function newDocument(title: string): Promise<{ doc: PDFDocument; fonts: Fonts }> {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const [regular, bold] = await loadFontBytes();
   // Full embedding: fontkit's subsetter drops most glyphs of Noto Sans, so the
   // whole font is embedded (about 280 KB per face, compressed).
-  const fonts = { regular: await doc.embedFont(regular, { subset: false }), bold: await doc.embedFont(bold, { subset: false }) };
+  // Ligatures are off so each character is drawn as its own glyph; textWidth()
+  // then measures exactly what is drawn.
+  const options = { subset: false, features: { liga: false, clig: false, dlig: false } };
+  const fonts = {
+    regular: memoizeEncoding(await doc.embedFont(regular, options)),
+    bold: memoizeEncoding(await doc.embedFont(bold, options)),
+  };
   doc.setTitle(title);
   doc.setCreator("GRC Academy");
   doc.setProducer("GRC Academy");
@@ -53,15 +79,35 @@ export function clean(text: string | null | undefined): string {
   return (text ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ");
 }
 
+const glyphWidths = new WeakMap<PDFFont, Map<string, number>>();
+
+/**
+ * Width of `text` in points. font.widthOfTextAtSize runs a full text layout on
+ * every call, which made 18k-row reports take close to a minute. This sums
+ * cached per-character advance widths instead. pdf-lib also sums advances
+ * without kerning, and newDocument() turns ligatures off, so the two agree.
+ */
+export function textWidth(font: PDFFont, text: string, size: number): number {
+  let cache = glyphWidths.get(font);
+  if (!cache) glyphWidths.set(font, (cache = new Map()));
+  let units = 0;
+  for (const ch of text) {
+    let w = cache.get(ch);
+    if (w === undefined) cache.set(ch, (w = font.widthOfTextAtSize(ch, 1000)));
+    units += w;
+  }
+  return (units * size) / 1000;
+}
+
 /** Shorten text with an ellipsis so it fits `width` points. */
 export function fit(text: string, font: PDFFont, size: number, width: number): string {
   const t = clean(text);
-  if (font.widthOfTextAtSize(t, size) <= width) return t;
+  if (textWidth(font, t, size) <= width) return t;
   let lo = 0;
   let hi = t.length;
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
-    if (font.widthOfTextAtSize(t.slice(0, mid) + "…", size) <= width) lo = mid;
+    if (textWidth(font, t.slice(0, mid) + "…", size) <= width) lo = mid;
     else hi = mid - 1;
   }
   return t.slice(0, lo).trimEnd() + "…";
@@ -74,7 +120,7 @@ export function wrap(text: string, font: PDFFont, size: number, width: number): 
     let line = "";
     for (const word of para.split(/\s+/).filter(Boolean)) {
       const next = line ? `${line} ${word}` : word;
-      if (font.widthOfTextAtSize(next, size) <= width || !line) line = next;
+      if (textWidth(font, next, size) <= width || !line) line = next;
       else {
         lines.push(line);
         line = word;
@@ -87,7 +133,7 @@ export function wrap(text: string, font: PDFFont, size: number, width: number): 
 
 export function centered(page: PDFPage, text: string, y: number, font: PDFFont, size: number, color = COLORS.ink) {
   const t = fit(text, font, size, page.getWidth() - 120);
-  page.drawText(t, { x: (page.getWidth() - font.widthOfTextAtSize(t, size)) / 2, y, size, font, color });
+  page.drawText(t, { x: (page.getWidth() - textWidth(font, t, size)) / 2, y, size, font, color });
 }
 
 // ------------------------------------------------------------ table reports
@@ -172,7 +218,7 @@ export async function tableReport(opts: {
       let x = MARGIN;
       s.columns.forEach((c, i) => {
         const t = fit(c.header, fonts.bold, SIZE, widths[i] - 4 - pads[i]);
-        const tx = c.align === "right" ? x + widths[i] - 4 - fonts.bold.widthOfTextAtSize(t, SIZE) : x + pads[i];
+        const tx = c.align === "right" ? x + widths[i] - 4 - textWidth(fonts.bold, t, SIZE) : x + pads[i];
         page.drawText(t, { x: tx, y: y - 8, size: SIZE, font: fonts.bold, color: rgb(1, 1, 1) });
         x += widths[i];
       });
@@ -192,7 +238,7 @@ export async function tableReport(opts: {
       let x = MARGIN;
       s.columns.forEach((c, i) => {
         const t = fit(c.value(row), fonts.regular, SIZE, widths[i] - 4 - pads[i]);
-        const tx = c.align === "right" ? x + widths[i] - 4 - fonts.regular.widthOfTextAtSize(t, SIZE) : x + pads[i];
+        const tx = c.align === "right" ? x + widths[i] - 4 - textWidth(fonts.regular, t, SIZE) : x + pads[i];
         page.drawText(t, { x: tx, y: y - 8, size: SIZE, font: fonts.regular, color: COLORS.ink });
         x += widths[i];
       });
@@ -205,7 +251,7 @@ export async function tableReport(opts: {
   pages.forEach((p, i) => {
     p.drawText(fit(opts.footer, fonts.regular, 7, inner - 80), { x: MARGIN, y: 18, size: 7, font: fonts.regular, color: COLORS.muted });
     const label = `Page ${i + 1} of ${pages.length}`;
-    p.drawText(label, { x: W - MARGIN - fonts.regular.widthOfTextAtSize(label, 7), y: 18, size: 7, font: fonts.regular, color: COLORS.muted });
+    p.drawText(label, { x: W - MARGIN - textWidth(fonts.regular, label, 7), y: 18, size: 7, font: fonts.regular, color: COLORS.muted });
   });
   return doc.save();
 }

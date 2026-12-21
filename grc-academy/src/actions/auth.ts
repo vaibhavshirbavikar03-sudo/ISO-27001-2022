@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { errorState, formValues, successState, type ActionState } from "@/lib/action-state";
 import { recordAudit } from "@/lib/audit";
+import { publicSettings } from "@/lib/queries/settings";
 import { homePathFor, safeNextPath } from "@/lib/auth/access";
 import { getSession, loadSessionContext } from "@/lib/auth/session";
 import { publicEnv } from "@/lib/env";
@@ -53,6 +54,7 @@ export async function registerOrganization(_prev: ActionState, formData: FormDat
   if (!parsed.success) return errorState("Please correct the highlighted fields.", { fieldErrors: fieldErrors(parsed.error), values });
 
   if (!(await checkRateLimit(RATE_LIMITS.register))) return errorState(TOO_MANY, { values });
+  if (!(await publicSettings()).registrationOpen) return errorState("Registration of new organizations is currently closed.", { values });
 
   const input = parsed.data;
   const done = successState(

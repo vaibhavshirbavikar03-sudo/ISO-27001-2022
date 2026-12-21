@@ -6,12 +6,14 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { Alert } from "@/components/ui";
 import { homePathFor } from "@/lib/auth/access";
 import { requireSession } from "@/lib/auth/guards";
+import { publicSettings } from "@/lib/queries/settings";
 
 export const metadata: Metadata = { title: "Account status" };
 
 async function Content() {
   const { access, profile } = await requireSession();
   if (access.kind === "super_admin" || access.kind === "member") redirect(homePathFor(access));
+  const { supportEmail } = await publicSettings();
 
   const orgName = "membership" in access ? access.membership.organization.name : null;
   const { title, body, tone } =
@@ -40,6 +42,11 @@ async function Content() {
         <p className="mt-1.5 text-sm text-muted">Signed in as {profile.email}</p>
       </div>
       <Alert tone={tone}>{body}</Alert>
+      {supportEmail && (
+        <p className="text-sm text-muted">
+          Questions? Contact <a href={`mailto:${supportEmail}`} className="font-medium text-brand hover:underline">{supportEmail}</a>.
+        </p>
+      )}
       <form action={signOut}>
         <SubmitButton variant="secondary">Sign out</SubmitButton>
       </form>

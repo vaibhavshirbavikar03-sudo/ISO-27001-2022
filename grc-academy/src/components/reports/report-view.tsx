@@ -13,6 +13,8 @@ import {
   type GroupSummary,
   type ReportFilters,
   type ReportRow,
+  REPORT_STATUS_FILTERS,
+  type ReportStatusFilter,
 } from "@/lib/reports/aggregate";
 import { formatScore } from "@/lib/validation/questions";
 import { ExportLinks } from "./export-links";
@@ -81,6 +83,17 @@ export function ReportView({
               </option>
             ))}
             <option value="none">No department</option>
+          </select>
+        </label>
+        <label className="text-sm">
+          <span className="mb-1 block font-medium text-slate-700">Status</span>
+          <select name="status" defaultValue={filters.status ?? ""} className={field}>
+            <option value="">All statuses</option>
+            {(Object.keys(REPORT_STATUS_FILTERS) as ReportStatusFilter[]).map((k) => (
+              <option key={k} value={k}>
+                {REPORT_STATUS_FILTERS[k]}
+              </option>
+            ))}
           </select>
         </label>
         <button type="submit" className="h-9 rounded-md border border-border bg-white px-3 text-sm font-medium hover:bg-slate-50">

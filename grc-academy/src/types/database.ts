@@ -1204,6 +1204,51 @@ export type Database = {
           },
         ];
       };
+      platform_settings: {
+        Row: {
+          default_due_days: number;
+          default_max_attempts: number;
+          default_pass_percentage: number;
+          id: boolean;
+          platform_notice: string | null;
+          registration_open: boolean;
+          support_email: string | null;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          default_due_days?: number;
+          default_max_attempts?: number;
+          default_pass_percentage?: number;
+          id?: boolean;
+          platform_notice?: string | null;
+          registration_open?: boolean;
+          support_email?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          default_due_days?: number;
+          default_max_attempts?: number;
+          default_pass_percentage?: number;
+          id?: boolean;
+          platform_notice?: string | null;
+          registration_open?: boolean;
+          support_email?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "platform_settings_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       training_assets: {
         Row: {
           created_at: string;
@@ -1687,6 +1732,15 @@ export type Database = {
           },
         ];
       };
+      assessment_score_summary: {
+        Row: {
+          assessed: number;
+          average_score: number | null;
+          organization_id: string;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
       assignment_progress: {
         Row: {
           assigned_on: string;
@@ -1910,6 +1964,14 @@ export type Database = {
       };
     };
     Functions: {
+      abandoned_uploads: {
+        Args: { p_limit?: number; p_min_age_hours?: number };
+        Returns: {
+          created_at: string;
+          path: string;
+          size_bytes: number;
+        }[];
+      };
       accept_my_invitations: { Args: Record<PropertyKey, never>; Returns: number };
       acknowledge_policy: { Args: { p_module: string; p_statement: string }; Returns: undefined };
       add_assignment_targets: {
@@ -2046,6 +2108,33 @@ export type Database = {
       start_assessment: { Args: { p_assignment: string }; Returns: string };
       start_lesson: { Args: { p_lesson: string }; Returns: Json };
       submit_assessment: { Args: { p_attempt: string }; Returns: Json };
+      update_platform_settings: {
+        Args: {
+          p_default_due_days: number;
+          p_default_max_attempts: number;
+          p_default_pass_percentage: number;
+          p_platform_notice: string;
+          p_registration_open: boolean;
+          p_support_email: string;
+        };
+        Returns: {
+          default_due_days: number;
+          default_max_attempts: number;
+          default_pass_percentage: number;
+          id: boolean;
+          platform_notice: string | null;
+          registration_open: boolean;
+          support_email: string | null;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "platform_settings";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       verify_certificate: {
         Args: { p_reference: string };
         Returns: {

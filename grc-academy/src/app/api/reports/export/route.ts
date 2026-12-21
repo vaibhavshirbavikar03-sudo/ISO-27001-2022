@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { recordAudit } from "@/lib/audit";
 import { requireOrgRole } from "@/lib/auth/guards";
-import { describeFilters, parseReportFilters } from "@/lib/reports/aggregate";
+import { describeFilters, parseReportFilters, reportTitle } from "@/lib/reports/aggregate";
 import { trainingReportPdf, trainingReportXlsx } from "@/lib/reports/export";
 import { reportFilterOptions, reportRows } from "@/lib/queries/reports";
 import { fileResponse, exportFileName } from "@/lib/reports/response";
@@ -29,6 +29,7 @@ export async function GET(req: NextRequest) {
     }),
     generatedBy: ctx.profile.fullName || ctx.profile.email,
     generatedAt: new Date(),
+    title: reportTitle(filters),
   };
   const body = format === "xlsx" ? await trainingReportXlsx(rows, report) : await trainingReportPdf(rows, report);
 
@@ -40,5 +41,5 @@ export async function GET(req: NextRequest) {
     actorUserId: ctx.profile.id,
     metadata: { report: "training", format, rows: rows.length, filters: report.filtersLabel, role: ctx.role },
   });
-  return fileResponse(body, format, exportFileName("training-report", ctx.membership.organization.name, format));
+  return fileResponse(body, format, exportFileName(reportTitle(filters).toLowerCase().replace(/\s+/g, "-"), ctx.membership.organization.name, format));
 }

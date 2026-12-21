@@ -6,8 +6,7 @@ import { requireOrgRole } from "@/lib/auth/guards";
 import { formatNumber } from "@/lib/format";
 import { addCounts, departmentSummaries, frameworkSummaries, pendingOf, rateOf, type StatusCounts } from "@/lib/queries/assignments";
 import { StatusByGroupChart } from "@/components/charts/status-by-group-chart";
-import { reportRows } from "@/lib/queries/reports";
-import { byDepartment, summarize } from "@/lib/reports/aggregate";
+import { NO_DEPARTMENT } from "@/lib/reports/aggregate";
 import { createClient } from "@/lib/supabase/server";
 import { formatScore } from "@/lib/validation/questions";
 
@@ -34,15 +33,19 @@ export default async function OrgAdminDashboard() {
     frameworkSummaries(ctx.organizationId),
     supabase.from("frameworks").select("id, name"),
   ]);
-  const [{ rows }, { data: attempts }, { count: certificates }] = await Promise.all([
-    reportRows(ctx.organizationId, {}),
-    supabase.from("assessment_attempts").select("passed").eq("organization_id", ctx.organizationId).neq("status", "in_progress").limit(20000),
+  const [{ data: scores }, { count: submittedCount }, { count: passedCount }, { count: certificates }] = await Promise.all([
+    supabase.from("assessment_score_summary").select("assessed, average_score").eq("organization_id", ctx.organizationId).maybeSingle(),
+    supabase.from("assessment_attempts").select("id", { count: "exact", head: true }).eq("organization_id", ctx.organizationId).neq("status", "in_progress"),
+    supabase.from("assessment_attempts").select("id", { count: "exact", head: true }).eq("organization_id", ctx.organizationId).eq("passed", true),
     supabase.from("certificates").select("id", { count: "exact", head: true }).eq("organization_id", ctx.organizationId).eq("status", "valid"),
   ]);
-  const report = summarize(rows);
-  const deptChart = byDepartment(rows);
-  const submitted = attempts?.length ?? 0;
-  const passedAttempts = (attempts ?? []).filter((a) => a.passed).length;
+  const deptName = new Map((departments ?? []).map((d) => [d.id, d.name]));
+  // Same grouping and order as the report page's department chart.
+  const deptChart = deptStats
+    .map((d) => ({ label: d.departmentId ? (deptName.get(d.departmentId) ?? "Department") : NO_DEPARTMENT, ...d.counts }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const submitted = submittedCount ?? 0;
+  const passedAttempts = passedCount ?? 0;
   const totals = addCounts(deptStats.map((d) => d.counts));
   const rate = rateOf(totals);
   const byDept = new Map(deptStats.map((d) => [d.departmentId, d.counts]));
@@ -156,11 +159,11 @@ export default async function OrgAdminDashboard() {
           {submitted ? (
             <dl className="grid grid-cols-2 gap-px bg-border">
               {[
-                ["Learners assessed", formatNumber(report.assessed)],
-                ["Average best score", formatScore(report.averageScore)],
+                ["Learners assessed", formatNumber(scores?.assessed ?? 0)],
+                ["Average best score", formatScore(scores?.average_score ?? null)],
                 ["Attempts submitted", formatNumber(submitted)],
                 ["Attempt pass rate", `${Math.round((passedAttempts / submitted) * 100)}%`],
-                ["Failed assessment", formatNumber(report.failed)],
+                ["Failed assessment", formatNumber(totals.failed)],
                 ["Valid certificates", formatNumber(certificates ?? 0)],
               ].map(([k, v]) => (
                 <div key={k} className="bg-white px-5 py-4">

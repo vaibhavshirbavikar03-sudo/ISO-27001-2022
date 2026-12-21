@@ -4,6 +4,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { homePathFor, roleOf } from "@/lib/auth/access";
 import { requireSession } from "@/lib/auth/guards";
 import { unreadNotificationCount } from "@/lib/queries/assignments";
+import { platformSettings } from "@/lib/queries/settings";
 import type { Role } from "@/lib/roles";
 
 /**
@@ -15,13 +16,14 @@ async function GuardedShell({ role, allow, children }: { role: Role; allow: read
   const { access, profile } = await requireSession();
   const viewerRole = roleOf(access);
   if (!viewerRole || (viewerRole !== role && !allow.includes(viewerRole))) redirect(homePathFor(access));
-  const unread = await unreadNotificationCount();
+  const [unread, settings] = await Promise.all([unreadNotificationCount(), platformSettings()]);
 
   return (
     <AppShell
       role={role}
       viewerRole={viewerRole}
       unread={unread}
+      notice={settings.platformNotice}
       user={{
         name: profile.fullName || profile.email,
         email: profile.email,

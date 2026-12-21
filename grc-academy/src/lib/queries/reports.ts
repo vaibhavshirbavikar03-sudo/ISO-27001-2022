@@ -1,5 +1,6 @@
 import "server-only";
-import type { ReportFilters, ReportRow } from "@/lib/reports/aggregate";
+import { statusesFor, type ReportFilters, type ReportRow } from "@/lib/reports/aggregate";
+import { fetchRows } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 import { isTrainingStatus } from "@/lib/validation/assignments";
 
@@ -12,6 +13,7 @@ export const REPORT_ROW_LIMIT = 20000;
  */
 export async function reportRows(organizationId: string, f: ReportFilters): Promise<{ rows: ReportRow[]; truncated: boolean }> {
   const supabase = await createClient();
+  const { data, error } = await fetchRows((from, to) => {
   let q = supabase
     .from("report_training_rows")
     .select(
@@ -19,14 +21,17 @@ export async function reportRows(organizationId: string, f: ReportFilters): Prom
     )
     .eq("organization_id", organizationId)
     .order("assigned_on", { ascending: false })
-    .limit(REPORT_ROW_LIMIT + 1);
+    .order("user_assignment_id")
+    .range(from, to);
   if (f.from) q = q.gte("assigned_on", f.from);
   if (f.to) q = q.lte("assigned_on", f.to);
   if (f.framework === "none") q = q.is("framework_id", null);
   else if (f.framework) q = q.eq("framework_id", f.framework);
   if (f.department === "none") q = q.is("department_id", null);
   else if (f.department) q = q.eq("department_id", f.department);
-  const { data, error } = await q;
+  if (f.status) q = q.in("effective_status", statusesFor(f.status));
+  return q;
+  }, REPORT_ROW_LIMIT + 1);
   if (error) throw new Error("Failed to load report data");
   const all = data ?? [];
   return {

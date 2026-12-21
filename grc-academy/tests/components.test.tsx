@@ -5,7 +5,6 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { AppShell } from "@/components/layout/app-shell";
 import { RegisterForm } from "@/components/auth/register-form";
 import { LoginForm } from "@/components/auth/login-form";
-import { PlannedSection } from "@/components/dashboard/planned-section";
 import { StatCard } from "@/components/ui";
 import { navigationState } from "./setup";
 
@@ -71,23 +70,6 @@ describe("LoginForm", () => {
     render(<LoginForm />);
     expect(screen.getByText(/invalid or has expired/i)).toBeInTheDocument();
     navigationState.search = "";
-  });
-});
-
-describe("PlannedSection", () => {
-  it("renders the planned phase for a known section", () => {
-    render(<PlannedSection role="super_admin" segment="settings" />);
-    expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
-    expect(screen.getByText("Settings is delivered in Phase 9")).toBeInTheDocument();
-  });
-
-  it("returns not-found for sections outside the role", () => {
-    expect(() => render(<PlannedSection role="employee" segment="organizations" />)).toThrow("NEXT_NOT_FOUND");
-  });
-
-  it("returns not-found for sections that are already built", () => {
-    expect(() => render(<PlannedSection role="org_admin" segment="employees" />)).toThrow("NEXT_NOT_FOUND");
-    expect(() => render(<PlannedSection role="org_admin" segment="reports" />)).toThrow("NEXT_NOT_FOUND");
   });
 });
 

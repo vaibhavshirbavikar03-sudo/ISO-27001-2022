@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { platformSettings } from "@/lib/queries/settings";
 import { AssignmentForm, type ModuleOption } from "@/components/assignments/assignment-form";
 import { Alert, PageHeader } from "@/components/ui";
 import { requireOrgRole } from "@/lib/auth/guards";
@@ -58,7 +59,8 @@ export default async function NewAssignmentPage({ searchParams }: PageProps<"/or
 
   const today = todayUtc();
   const due = new Date(`${today}T00:00:00Z`);
-  due.setUTCDate(due.getUTCDate() + 30);
+  const settings = await platformSettings();
+  due.setUTCDate(due.getUTCDate() + settings.defaultDueDays);
   const initialFramework = frameworks.some((f) => f.id === stringParam(sp.framework)) ? stringParam(sp.framework) : "";
 
   return (
@@ -80,6 +82,8 @@ export default async function NewAssignmentPage({ searchParams }: PageProps<"/or
         today={today}
         defaultDue={due.toISOString().slice(0, 10)}
         initialFramework={initialFramework}
+        defaultPassPercentage={settings.defaultPassPercentage}
+        defaultMaxAttempts={settings.defaultMaxAttempts}
       />
     </>
   );

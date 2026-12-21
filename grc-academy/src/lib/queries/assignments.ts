@@ -1,4 +1,5 @@
 import "server-only";
+import { chunk, fetchRows } from "@/lib/supabase/paginate";
 import { createClient } from "@/lib/supabase/server";
 import { completionRate } from "@/lib/validation/assignments";
 
@@ -71,25 +72,47 @@ export async function frameworkSummaries(organizationId: string) {
   return (data ?? []).map((d) => ({ frameworkId: d.framework_id, counts: addCounts([d as Partial<StatusCounts>]) }));
 }
 
+/** Largest organization size the assignment detail view reads in full. */
+const ASSIGNEE_LIMIT = 20000;
+
 /** Assignee rows for one assignment, with names and departments (RLS-scoped). */
 export async function assignmentAssignees(assignmentId: string) {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("assignment_progress")
-    .select("id, member_id, user_id, status, effective_status, started_at, completed_at, last_reminded_at, created_at")
-    .eq("assignment_id", assignmentId)
-    .order("created_at")
-    .limit(5000);
+  const { data, error } = await fetchRows(
+    (from, to) =>
+      supabase
+        .from("assignment_progress")
+        .select("id, member_id, user_id, status, effective_status, started_at, completed_at, last_reminded_at, created_at")
+        .eq("assignment_id", assignmentId)
+        .order("created_at")
+        .order("id")
+        .range(from, to),
+    ASSIGNEE_LIMIT,
+  );
   if (error) throw new Error("Failed to load assignees");
-  const rows = data ?? [];
+  const rows = data;
   if (!rows.length) return [];
-  const [{ data: members }, { data: results }] = await Promise.all([
-    supabase
-      .from("organization_members")
-      .select("id, status, employee_code, user:users!organization_members_user_id_fkey(full_name, email), department:departments!organization_members_department_fkey(id, name)")
-      .in("id", rows.map((r) => r.member_id as string)),
-    supabase.from("assessment_results").select("user_assignment_id, attempts, best_score").eq("assignment_id", assignmentId).limit(5000),
+  const [memberPages, { data: results }] = await Promise.all([
+    Promise.all(
+      chunk(rows.map((r) => r.member_id as string)).map((ids) =>
+        supabase
+          .from("organization_members")
+          .select("id, status, employee_code, user:users!organization_members_user_id_fkey(full_name, email), department:departments!organization_members_department_fkey(id, name)")
+          .in("id", ids),
+      ),
+    ),
+    fetchRows(
+      (from, to) =>
+        supabase
+          .from("assessment_results")
+          .select("user_assignment_id, attempts, best_score")
+          .eq("assignment_id", assignmentId)
+          .order("user_assignment_id")
+          .range(from, to),
+      ASSIGNEE_LIMIT,
+    ),
   ]);
+  const members = memberPages.flatMap((p) => p.data ?? []);
   const byId = new Map((members ?? []).map((m) => [m.id, m]));
   const scores = new Map((results ?? []).map((r) => [r.user_assignment_id, r]));
   return rows

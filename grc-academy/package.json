@@ -14,7 +14,13 @@
     "db:reset": "supabase db reset",
     "db:types": "supabase gen types typescript --local --schema public > src/types/database.ts && oxfmt src/types/database.ts",
     "test:db": "bash scripts/test-db.sh",
-    "test:e2e": "playwright test --trace off"
+    "test:e2e": "playwright test --trace off",
+    "perf:seed": "psql \"${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}\" -X -v ON_ERROR_STOP=1 -f scripts/perf/seed.sql",
+    "perf:queries": "psql \"${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}\" -X -q -f scripts/perf/queries.sql",
+    "perf:measure": "node scripts/perf/measure.mjs",
+    "perf:cleanup": "psql \"${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}\" -X -v ON_ERROR_STOP=1 -f scripts/perf/cleanup.sql",
+    "db:backup": "bash scripts/backup-db.sh",
+    "test:backup": "bash scripts/backup-restore-test.sh"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",
