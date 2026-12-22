@@ -1,0 +1,14 @@
+"use client";
+
+import { useFormStatus } from "react-dom";
+import { Button, type ButtonProps } from "@/components/ui";
+
+/** Submit button that shows a spinner and disables itself while its form is pending. */
+export function SubmitButton({ children, pendingText, ...props }: ButtonProps & { pendingText?: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" loading={pending} {...props}>
+      {pending && pendingText ? pendingText : children}
+    </Button>
+  );
+}

@@ -1,0 +1,87 @@
+# GRC Academy continuous integration: static checks, unit tests, database
+# (pgTAP RLS / tenant isolation) tests, production build and end-to-end tests
+# against a disposable local Supabase stack. No cloud secrets are used.
+name: GRC Academy CI
+
+on:
+  push:
+    paths: ["grc-academy/**", ".github/workflows/grc-academy-ci.yml"]
+  pull_request:
+    paths: ["grc-academy/**", ".github/workflows/grc-academy-ci.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grc-academy-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: grc-academy
+
+jobs:
+  checks:
+    name: Lint, types, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: grc-academy/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      # next typegen loads next.config.ts, whose build-time check needs these.
+      # Local placeholders only: nothing is built or connected in this job.
+      - run: npx next typegen && npx tsc --noEmit
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_typecheck_placeholder
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+      - run: npm test
+
+  integration:
+    name: Database, build and end-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: checks
+    env:
+      DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: grc-academy/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Start local Supabase (sample data only)
+        run: npx supabase start -x realtime,studio,edge-runtime,logflare,vector,imgproxy,postgres-meta,supavisor
+      - name: Write local environment
+        run: |
+          eval "$(npx supabase status -o env)"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
+            echo "NEXT_PUBLIC_APP_URL=http://localhost:3000"
+            echo "SUPABASE_SECRET_KEY=$SECRET_KEY"
+          } > .env.local
+      - name: Database tests (RLS, tenant isolation, functions)
+        run: npm run test:db
+      - name: Backup and restore test
+        run: npx supabase db reset && bash scripts/backup-restore-test.sh
+      - name: Build
+        run: npm run build
+      - name: Server secret is not in the browser bundle
+        run: |
+          key=$(grep '^SUPABASE_SECRET_KEY=' .env.local | cut -d= -f2-)
+          if grep -rlF -- "$key" .next/static; then echo "Secret found in client bundle" && exit 1; fi
+      - run: npx playwright install --with-deps chromium
+      - name: End-to-end tests
+        run: npx supabase db reset && npm run test:e2e
+      - name: Stop Supabase
+        if: always()
+        run: npx supabase stop --no-backup

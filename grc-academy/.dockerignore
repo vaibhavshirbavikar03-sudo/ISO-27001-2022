@@ -1,0 +1,13 @@
+# Never send local secrets or build output into the image build context.
+.env*
+!.env.example
+node_modules
+.next
+.git
+coverage
+test-results
+playwright-report
+*.log
+tsconfig.tsbuildinfo
+supabase/.temp
+supabase/.branches
