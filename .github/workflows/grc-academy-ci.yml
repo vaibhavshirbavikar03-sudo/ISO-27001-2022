@@ -34,7 +34,13 @@ jobs:
           cache-dependency-path: grc-academy/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
+      # next typegen loads next.config.ts, whose build-time check needs these.
+      # Local placeholders only: nothing is built or connected in this job.
       - run: npx next typegen && npx tsc --noEmit
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_typecheck_placeholder
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
       - run: npm test
 
   integration:
